@@ -5,6 +5,7 @@ export interface TruckMaterials {
   cabWhite: THREE.MeshPhysicalMaterial;
   cabWhiteMatteTrim: THREE.MeshStandardMaterial;
   seamDark: THREE.MeshStandardMaterial;
+  interiorBezelDark: THREE.MeshStandardMaterial;
   chassisBlack: THREE.MeshStandardMaterial;
   darkPlastic: THREE.MeshStandardMaterial;
   stepAluminum: THREE.MeshStandardMaterial;
@@ -117,6 +118,7 @@ export function createTruckMaterials(
   const t = <T extends THREE.Material>(m: T): T => {
     if (!m.transparent && m.side === THREE.FrontSide) {
       m.side = THREE.DoubleSide;
+      m.shadowSide = THREE.FrontSide;
     }
     all.push(m);
     return m;
@@ -125,6 +127,7 @@ export function createTruckMaterials(
     blockInteriorLights(m);
     if (!m.transparent && m.side === THREE.FrontSide) {
       m.side = THREE.DoubleSide;
+      m.shadowSide = THREE.FrontSide;
     }
     all.push(m);
     return m;
@@ -159,6 +162,15 @@ export function createTruckMaterials(
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
+    })
+  );
+
+  // Clean interior bezel/frame dark slate material (no polygonOffset bleed over screens or buttons!)
+  const interiorBezelDark = t(
+    new THREE.MeshStandardMaterial({
+      color: 0x1c2028,
+      roughness: 0.82,
+      metalness: 0.08,
     })
   );
 
@@ -233,9 +245,6 @@ export function createTruckMaterials(
       envMapIntensity: 1.6,
       depthWrite: false,
       side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
     })
   );
 
@@ -875,6 +884,7 @@ export function createTruckMaterials(
     cabWhite,
     cabWhiteMatteTrim,
     seamDark,
+    interiorBezelDark,
     chassisBlack,
     darkPlastic,
     stepAluminum,

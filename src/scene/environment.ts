@@ -54,7 +54,7 @@ const SKY_FRAG = /* glsl */ `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p *= 2.04;
       a *= 0.5;
@@ -89,11 +89,10 @@ const SKY_FRAG = /* glsl */ `
       col = mix(uHorizonColor, uGroundColor, t);
     }
 
-    // Mie forward scattering glow & solar disc
+    // Soft atmospheric Mie forward scattering glow (no hard round disc ball)
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-    float sunHalo = pow(sunDot, 10.0) * 0.28;
-    float sunDisc = smoothstep(0.9985, 0.9996, sunDot) * 2.4;
-    col += uSunColor * (sunHalo + sunDisc);
+    float sunHalo = pow(sunDot, 12.0) * 0.22;
+    col += uSunColor * sunHalo;
 
     // Subtle crisp horizon haze band
     float haze = exp(-abs(h) * 14.0) * 0.22;
@@ -114,7 +113,7 @@ export function createSkyEnvironment(): SkyEnvironmentHandles {
     uTime: { value: 0 },
   };
 
-  const skyGeo = new THREE.SphereGeometry(520, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(620, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: SKY_VERT,
@@ -126,6 +125,8 @@ export function createSkyEnvironment(): SkyEnvironmentHandles {
 
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyDome.name = 'SkyDome';
+  skyDome.frustumCulled = false;
+  skyDome.renderOrder = -1000;
 
   const applyMode = (mode: LightingMode) => {
     if (mode === 'day') {

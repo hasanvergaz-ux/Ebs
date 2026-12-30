@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import type { SeatConfig } from '../scene/types';
 
@@ -8,7 +9,7 @@ interface SeatAdjustPanelProps {
   onClose: () => void;
 }
 
-export function SeatAdjustPanel({
+export const SeatAdjustPanel = memo(function SeatAdjustPanel({
   seatConfig,
   onChange,
   onReset,
@@ -255,4 +256,4 @@ export function SeatAdjustPanel({
       </div>
     </div>
   );
-}
+});

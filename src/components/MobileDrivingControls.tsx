@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import type { CameraMode, DriveMode, DrivingInput } from '../scene/types';
 
 interface MobileDrivingControlsProps {
@@ -24,7 +24,7 @@ function normalizeDeltaDeg(delta: number): number {
   return d;
 }
 
-export function MobileDrivingControls({
+export const MobileDrivingControls = memo(function MobileDrivingControls({
   onInputChange,
   speedKmh,
   dockOpen,
@@ -714,4 +714,4 @@ export function MobileDrivingControls({
       </div>
     </>
   );
-}
+});

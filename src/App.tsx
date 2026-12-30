@@ -204,6 +204,40 @@ export default function App() {
     viewportRef.current?.setCarPlayOverlayElement(el);
   }, []);
 
+  const cameraModeRef = useRef(telemetry.cameraMode);
+  useEffect(() => {
+    cameraModeRef.current = telemetry.cameraMode;
+  }, [telemetry.cameraMode]);
+
+  const handleResetSeat = useCallback(() => {
+    viewportRef.current?.resetSeatConfig();
+  }, []);
+
+  const handleCloseSeat = useCallback(() => {
+    setSeatPanelOpen(false);
+  }, []);
+
+  const handleMasterVolumeChange = useCallback((vol01: number) => {
+    viewportRef.current?.setMusicVolume(vol01);
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    viewportRef.current?.toggleMusicMute();
+  }, []);
+
+  const handleMinimizeCarPlay = useCallback(() => {
+    setCarPlayMinimized(true);
+    if (cameraModeRef.current !== 'interior' && cameraModeRef.current !== 'cabinDetail') {
+      viewportRef.current?.setCameraMode('interior');
+    }
+  }, []);
+
+  const handleCloseAllCarPlay = useCallback(() => {
+    handleSelectTrack(null);
+    setCarPlayOpen(false);
+    setCarPlayMinimized(false);
+  }, [handleSelectTrack]);
+
   useEffect(() => {
     const isProjected = Boolean(
       activeTrack &&
@@ -314,8 +348,8 @@ export default function App() {
         <SeatAdjustPanel
           seatConfig={telemetry.seatConfig}
           onChange={handleSeatChange}
-          onReset={() => vp?.resetSeatConfig()}
-          onClose={() => setSeatPanelOpen(false)}
+          onReset={handleResetSeat}
+          onClose={handleCloseSeat}
         />
       )}
 
@@ -327,24 +361,12 @@ export default function App() {
         spatialVolume={spatialVolume}
         masterVolume={musicVolume}
         musicMuted={musicMuted}
-        onMasterVolumeChange={(vol01) => vp?.setMusicVolume(vol01)}
-        onToggleMute={() => vp?.toggleMusicMute()}
+        onMasterVolumeChange={handleMasterVolumeChange}
+        onToggleMute={handleToggleMute}
         onSelectTrack={handleSelectTrack}
-        onMinimize={() => {
-          setCarPlayMinimized(true);
-          if (
-            telemetry.cameraMode !== 'interior' &&
-            telemetry.cameraMode !== 'cabinDetail'
-          ) {
-            viewportRef.current?.setCameraMode('interior');
-          }
-        }}
+        onMinimize={handleMinimizeCarPlay}
         onRegisterScreenHost={handleRegisterScreenHost}
-        onCloseAll={() => {
-          handleSelectTrack(null);
-          setCarPlayOpen(false);
-          setCarPlayMinimized(false);
-        }}
+        onCloseAll={handleCloseAllCarPlay}
       />
 
       {/* 900-Degree Mobile Steering Wheel & Pedals (or Walking Analog Joystick out of seat) */}

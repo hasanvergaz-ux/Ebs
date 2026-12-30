@@ -1633,14 +1633,18 @@ export function createTruckTextures(maxAnisotropy: number): TextureBundle {
   rgbGrad.addColorStop(1.0, '#ff1233');
   rgbCtx.fillStyle = rgbGrad;
   rgbCtx.fillRect(0, 0, 512, 32);
-  // Bright traveling diode beads for crisp flowing chase effect
-  for (let i = 0; i < 32; i++) {
-    const bx = i * 16 + 8;
-    const pulse = 0.28 + 0.65 * Math.pow((Math.sin((i / 32) * Math.PI * 2 * 2) + 1) * 0.5, 2);
-    rgbCtx.fillStyle = `rgba(255,255,255,${pulse.toFixed(2)})`;
-    rgbCtx.beginPath();
-    rgbCtx.ellipse(bx, 16, 4.5, 9.5, 0, 0, Math.PI * 2);
-    rgbCtx.fill();
+  // Smooth flowing wave glow for silky "kayar RGB LED" speaker rings (no harsh strobe flicker)
+  const diffGrad = rgbCtx.createLinearGradient(0, 0, 0, 32);
+  diffGrad.addColorStop(0.0, 'rgba(255,255,255,0.06)');
+  diffGrad.addColorStop(0.5, 'rgba(255,255,255,0.34)');
+  diffGrad.addColorStop(1.0, 'rgba(255,255,255,0.06)');
+  rgbCtx.fillStyle = diffGrad;
+  rgbCtx.fillRect(0, 0, 512, 32);
+  for (let x = 0; x < 512; x += 2) {
+    const wave = (Math.sin((x / 512) * Math.PI * 2 * 3) + 1) * 0.5;
+    const alpha = 0.04 + Math.pow(wave, 2.2) * 0.42;
+    rgbCtx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+    rgbCtx.fillRect(x, 4, 2, 24);
   }
   const rgbChaseTexture = track(finalizeTexture(rgbC, maxAnisotropy, true, 1, 1));
   rgbChaseTexture.wrapS = THREE.RepeatWrapping;

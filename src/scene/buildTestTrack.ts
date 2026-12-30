@@ -224,7 +224,7 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
     dummy.updateMatrix();
     bollards.setMatrixAt(i, dummy.matrix);
   });
-  bollards.castShadow = true;
+  bollards.castShadow = false;
   bollards.instanceMatrix.needsUpdate = true;
   bollards.computeBoundingSphere();
   group.add(bollards);
@@ -303,7 +303,7 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   const cones = new THREE.InstancedMesh(coneGeo, coneMat, conePositions.length);
   const bases = new THREE.InstancedMesh(coneBaseGeo, coneBaseMat, conePositions.length);
   const stripes = new THREE.InstancedMesh(coneStripeGeo, coneStripeMat, conePositions.length);
-  cones.castShadow = true;
+  cones.castShadow = false;
   conePositions.forEach(([x, z], i) => {
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, 0, 0);

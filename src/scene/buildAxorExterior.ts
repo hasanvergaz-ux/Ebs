@@ -22,6 +22,7 @@ export interface AxorExteriorHandles {
   doorSpeakerCones: THREE.Group[];
   doorSpeakerSpinners: THREE.Group[];
   doorSpeakerHaloMats: THREE.MeshBasicMaterial[];
+  doorRgbLedStripMat: THREE.MeshBasicMaterial;
   sideSkirtsGroup: THREE.Group;
   wheelFLPivot: THREE.Group;
   wheelFRPivot: THREE.Group;
@@ -144,7 +145,7 @@ function buildWheel(
   g.add(tireMesh);
 
   // Separate crisp high-detail tread wrap band flush on outer contact circumference
-  const treadGeo = new THREE.CylinderGeometry(outerR + 0.003, outerR + 0.003, halfW * 1.62, 48, 1, true);
+  const treadGeo = new THREE.CylinderGeometry(outerR + 0.006, outerR + 0.006, halfW * 1.62, 48, 1, true);
   treadGeo.rotateZ(Math.PI / 2);
   const treadMesh = new THREE.Mesh(treadGeo, mats.tireRubberTread);
   treadMesh.castShadow = true;
@@ -2112,7 +2113,7 @@ export function buildAxorExterior(
       new THREE.PlaneGeometry(innerW - 0.002, innerH - 0.002),
       plateMat
     );
-    innerPlate.position.set(0, 0, depth / 2 + 0.0012);
+    innerPlate.position.set(0, 0, depth / 2 + 0.002);
     podGroup.add(innerPlate);
 
     // Individual 3D domed LED chip emitters seated inside the plate reflector
@@ -2126,7 +2127,7 @@ export function buildAxorExterior(
     for (let i = 0; i < chipCount; i++) {
       const dx = chipCount === 1 ? 0 : -(innerW - 0.028) / 2 + i * stepX;
       const chip = new THREE.Mesh(chipGeo, diodeMat);
-      chip.position.set(dx, 0, depth / 2 + 0.0028);
+      chip.position.set(dx, 0, depth / 2 + 0.0042);
       podGroup.add(chip);
     }
 
@@ -2135,7 +2136,7 @@ export function buildAxorExterior(
       new THREE.PlaneGeometry(innerW, innerH),
       isRed ? redLensGlassMat : blueLensGlassMat
     );
-    glassCover.position.set(0, 0, depth / 2 + 0.0052);
+    glassCover.position.set(0, 0, depth / 2 + 0.008);
     podGroup.add(glassCover);
 
     // Plate-hugging additive bloom halo right on the glass face (zero mid-air floating light!)
@@ -2152,7 +2153,7 @@ export function buildAxorExterior(
       new THREE.PlaneGeometry(plateW * 1.48, plateH * 2.45),
       haloMat
     );
-    haloPlane.position.set(0, 0, depth / 2 + 0.008);
+    haloPlane.position.set(0, 0, depth / 2 + 0.012);
     podGroup.add(haloPlane);
 
     if (isRed) {
@@ -3221,6 +3222,11 @@ export function buildAxorExterior(
     roughness: 0.6,
     metalness: 0.14,
   });
+  const doorRgbLedStripMat = new THREE.MeshBasicMaterial({
+    map: textures.rgbChaseTexture,
+    color: 0xffffff,
+    toneMapped: false,
+  });
 
   // High-contrast circular "PİONNER" center hub cap texture (upright inside spinning chrome fins)
   const doorCapCanvas = document.createElement('canvas');
@@ -3527,7 +3533,7 @@ export function buildAxorExterior(
     // Realistic recessed door opener bowl + satin chrome latch lever
     const handleBowl = new THREE.Mesh(
       createRoundedBoxGeometry(0.018, 0.072, 0.145, 0.014, 0.005, 2),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     handleBowl.position.set(-side * 0.102, 0.63, -0.88);
     pivot.add(handleBowl);
@@ -3560,7 +3566,7 @@ export function buildAxorExterior(
     // Underside dark padded grab recess shadow slot beneath armrest
     const grabRecess = new THREE.Mesh(
       createRoundedBoxGeometry(0.044, 0.024, 0.22, 0.008, 0.004, 1),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     grabRecess.position.set(-side * 0.104, 0.402, -0.58);
     pivot.add(grabRecess);
@@ -3568,7 +3574,7 @@ export function buildAxorExterior(
     // Flush integrated power window & mirror-adjust switch bezel seated directly on top of armrest deck
     const switchPod = new THREE.Mesh(
       createRoundedBoxGeometry(0.044, 0.016, 0.135, 0.006, 0.003, 1),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     switchPod.position.set(-side * 0.122, 0.481, -0.42);
     pivot.add(switchPod);
@@ -3625,6 +3631,14 @@ export function buildAxorExterior(
     );
     spkBack.position.z = -0.008;
     spkGroup.add(spkBack);
+
+    // Smooth flowing chasing RGB LED ring ("kayar RGB LED") circling the door speaker mouth
+    const spkRgbChaseRing = new THREE.Mesh(
+      new THREE.TorusGeometry(spkOuterR * 0.915, 0.0075, 10, 36),
+      doorRgbLedStripMat
+    );
+    spkRgbChaseRing.position.z = 0.015;
+    spkGroup.add(spkRgbChaseRing);
 
     // Vivid un-tonemapped RGB speaker halo ring inside door bezel
     const doorHaloMat = new THREE.MeshBasicMaterial({
@@ -3811,6 +3825,7 @@ export function buildAxorExterior(
     doorSpeakerCones,
     doorSpeakerSpinners,
     doorSpeakerHaloMats,
+    doorRgbLedStripMat,
     sideSkirtsGroup,
     wheelFLPivot,
     wheelFRPivot,
@@ -3852,6 +3867,7 @@ export function buildAxorExterior(
       doorPionnerBadgeTex.dispose();
       doorPionnerBadgeMat.dispose();
       doorSpeakerHaloMats.forEach((m) => m.dispose());
+      doorRgbLedStripMat.dispose();
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           (obj as THREE.Mesh).geometry.dispose();

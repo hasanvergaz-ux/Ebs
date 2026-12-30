@@ -158,20 +158,22 @@ export function buildSculptedAxorDashboard(mats: TruckMaterials): {
     createLoftedGeometry(dashRings, true, true, true),
     mats.dashDark
   );
-  dashBody.castShadow = true;
-  dashBody.receiveShadow = true;
+  dashBody.castShadow = false;
+  dashBody.receiveShadow = false;
 
   const velvetTopOverlay = new THREE.Mesh(
     createLoftedGeometry(velvetTopRings, true, true, true),
     mats.redVelvet
   );
-  velvetTopOverlay.receiveShadow = true;
+  velvetTopOverlay.castShadow = false;
+  velvetTopOverlay.receiveShadow = false;
 
   const kneeBolsterMesh = new THREE.Mesh(
     createLoftedGeometry(kneeRings, true, true, true),
     mats.dashDark
   );
-  kneeBolsterMesh.receiveShadow = true;
+  kneeBolsterMesh.castShadow = false;
+  kneeBolsterMesh.receiveShadow = false;
 
   const spearCurve = new THREE.CatmullRomCurve3(spearPts);
   const cockpitSpearMesh = new THREE.Mesh(
@@ -315,7 +317,8 @@ export function buildSculptedAxorSteeringWheel(
   rimGeo.computeVertexNormals();
 
   const rimMesh = new THREE.Mesh(rimGeo, mats.redVelvet);
-  rimMesh.castShadow = true;
+  rimMesh.castShadow = false;
+  rimMesh.receiveShadow = false;
   rimTargets.push(rimMesh);
   g.add(rimMesh);
 
@@ -373,7 +376,8 @@ export function buildSculptedAxorSteeringWheel(
   });
   hubGeo.translate(0, 0, -0.013);
   const hubSpider = new THREE.Mesh(hubGeo, mats.steeringLeather);
-  hubSpider.castShadow = true;
+  hubSpider.castShadow = false;
+  hubSpider.receiveShadow = false;
   hubTargets.push(hubSpider);
   g.add(hubSpider);
 
@@ -402,7 +406,7 @@ export function buildSculptedAxorSteeringWheel(
   [-0.145, 0.145].forEach((bx) => {
     const indent = new THREE.Mesh(
       createRoundedBoxGeometry(0.036, 0.016, 0.008, 0.006, 0.002, 2),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     indent.position.set(bx, 0.012, -0.038);
     spokeTrimTargets.push(indent);
@@ -410,7 +414,7 @@ export function buildSculptedAxorSteeringWheel(
   });
 
   // Recessed dark star well + bold chrome Mercedes-Benz 3-pointed star in center
-  const starDish = new THREE.Mesh(new THREE.CircleGeometry(0.046, 36), mats.seamDark);
+  const starDish = new THREE.Mesh(new THREE.CircleGeometry(0.046, 36), mats.interiorBezelDark);
   starDish.rotation.y = Math.PI;
   starDish.position.set(0, -0.006, -0.0615);
   g.add(starDish);

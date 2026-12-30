@@ -66,9 +66,9 @@ export interface CarPlayOccluders {
 }
 
 // Persistent offscreen 2D canvas for universally supported PNG alpha masking (works cleanly on Chromium OOPiF iframes, Safari, Firefox, mobile!)
-// Scaled to 0.34 and throttled to ~14 Hz during motion to avoid Chromium GPU compositor texture churn / crashes!
-const MASK_SCALE = 0.34;
-const MIN_MASK_INTERVAL_MS = 70;
+// Scaled to 0.24 and throttled to ~9 Hz during motion to avoid Chromium GPU compositor texture churn / PNG stalls!
+const MASK_SCALE = 0.24;
+const MIN_MASK_INTERVAL_MS = 110;
 let _maskCanvas: HTMLCanvasElement | null = null;
 let _maskCtx: CanvasRenderingContext2D | null = null;
 let _lastMaskKey = '';
@@ -378,8 +378,8 @@ function buildOcclusionPngMask(
     return '';
   }
 
-  // Dirty-check 4px quantized key so parked/steady views & micro-jitter do ZERO canvas redraws or toDataURL allocations!
-  const q = (v: number) => Math.round(v * 0.25);
+  // Dirty-check 6px quantized key so parked/steady views & micro-jitter do ZERO canvas redraws or toDataURL allocations!
+  const q = (v: number) => Math.round(v / 6);
   let key = `${drawRim ? 1 : 0}|${partialQuads.length}|${drawSpokes ? 1 : 0}|${shroudHull ? 1 : 0}|${drawRightStalk ? 1 : 0}|${drawLeftStalk ? 1 : 0}|${drawGear ? 1 : 0}`;
   if (drawRim) {
     key += `|R${q(outerRing[0][0])},${q(outerRing[0][1])},${q(outerRing[9][0])},${q(outerRing[9][1])},${q(outerRing[18][0])},${q(outerRing[18][1])},${q(outerRing[27][0])},${q(outerRing[27][1])}`;

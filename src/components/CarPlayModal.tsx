@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   Clock,
@@ -139,7 +139,7 @@ interface CarPlayModalProps {
   onRegisterScreenHost?: (el: HTMLDivElement | null) => void;
 }
 
-export function CarPlayModal({
+export const CarPlayModal = memo(function CarPlayModal({
   isOpen,
   minimized,
   activeTrack,
@@ -855,4 +855,4 @@ export function CarPlayModal({
       )}
     </>
   );
-}
+});

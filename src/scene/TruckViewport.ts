@@ -202,6 +202,9 @@ export class TruckViewport {
   private cameraTargetLook = new THREE.Vector3();
   private prevTruckX = 0;
   private prevTruckZ = 0;
+  private sunOffsetX = 14;
+  private sunOffsetY = 22;
+  private sunOffsetZ = 16;
   private prevSpeedMs = 0;
   private prevHeading = 0;
 
@@ -231,11 +234,18 @@ export class TruckViewport {
   private lastFrameTime = performance.now();
   private disposed = false;
   private shadowDirty = true;
+  private lastShadowUpdateMs = 0;
+  private lastShadowX = 0;
+  private lastShadowZ = 0;
+  private lastShadowWiperMs = 0;
   private lastShadowDoorAngle = -1;
   private lastShadowHeave = 0;
   private lastLcdKey = '';
   private lastCarPlayMask = '';
   private lastGrilleStrobeOff = false;
+  private lastTelemetryKey = '';
+  private cachedSeatKey = '';
+  private cachedSeatConfig: SeatConfig | null = null;
 
   constructor(container: HTMLElement, callbacks: TruckViewportCallbacks) {
     this.container = container;
@@ -290,8 +300,8 @@ export class TruckViewport {
     this.skyEnv = createSkyEnvironment();
     this.scene.add(this.skyEnv.skyDome);
 
-    // Tighter near/far ratio for sharp Z-buffer stability on exterior window edges & panel seams
-    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.28, 480);
+    // Tighter near/far ratio for sharp Z-buffer stability while safely enclosing the sky dome
+    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.28, 1200);
     this.camera.position.set(5.6, 2.35, 6.4);
 
     // OrbitControls
@@ -322,8 +332,8 @@ export class TruckViewport {
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.045;
+    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -332,7 +342,7 @@ export class TruckViewport {
     this.scene.add(this.fillLight);
 
     // === PROCEDURAL ASSETS, TRUCK & TEST TRACK ===
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 4);
     this.textures = createTruckTextures(maxAniso);
     this.mats = createTruckMaterials(this.textures, this.isSoftwareGl);
 
@@ -343,6 +353,21 @@ export class TruckViewport {
     this.interior = buildAxorInterior(this.mats, this.textures, this.isSoftwareGl);
     this.syncDoorCardMaterials(this.interiorStyle);
     this.applySeatToMesh();
+    // Ensure zero shadows ever cast or fall inside the cabin across buttons, CarPlay, dash & trim
+    this.interior.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+      }
+    });
+    [
+      ...this.exterior.doorCardPanels,
+      ...this.exterior.doorCardInserts,
+      ...this.exterior.doorArmrests,
+    ].forEach((m) => {
+      m.castShadow = false;
+      m.receiveShadow = false;
+    });
     // Attach interior strictly inside the floating air-suspended cab!
     this.exterior.cabGroup.add(this.interior.group);
     this.scene.add(this.exterior.root);
@@ -810,7 +835,7 @@ export class TruckViewport {
     this.interiorFov = 78;
     this.camera.fov = this.interiorFov;
     this.camera.near = 0.14;
-    this.camera.far = 480;
+    this.camera.far = 1200;
     this.camera.updateProjectionMatrix();
     this.walkAnim = {
       elapsed: 0,
@@ -996,12 +1021,12 @@ export class TruckViewport {
       this.interiorFov = 78;
       this.camera.fov = this.interiorFov;
       this.camera.near = 0.14;
-      this.camera.far = 480;
+      this.camera.far = 1200;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'cabinDetail') {
       this.camera.fov = 60;
       this.camera.near = 0.14;
-      this.camera.far = 480;
+      this.camera.far = 1200;
       this.camera.updateProjectionMatrix();
       this.controls.minDistance = 0.2;
       this.controls.maxDistance = 4.0;
@@ -1010,7 +1035,7 @@ export class TruckViewport {
     } else {
       this.camera.fov = 42;
       this.camera.near = 0.28;
-      this.camera.far = 480;
+      this.camera.far = 1200;
       this.camera.updateProjectionMatrix();
       this.controls.minDistance = 2.0;
       this.controls.maxDistance = 32;
@@ -1026,7 +1051,11 @@ export class TruckViewport {
       }
     }
 
-    this.interior.setExteriorRgbSuppressed(!this.isCameraInsideCab());
+    const isInsideNow = this.isCameraInsideCab();
+    if (!isInsideNow) {
+      this.shadowDirty = true;
+    }
+    this.interior.setExteriorRgbSuppressed(!isInsideNow);
     this.syncCabNeutralLight();
     this.emitTelemetry();
   }
@@ -1064,12 +1093,17 @@ export class TruckViewport {
     this.envRT = this.skyEnv.bakeEnvMap(this.renderer, mode);
     this.scene.environment = this.envRT.texture;
 
+    this.sunOffsetX = sunPos.x;
+    this.sunOffsetY = sunPos.y;
+    this.sunOffsetZ = sunPos.z;
     if (mode === 'day') {
       this.fog.near = 105;
       this.fog.far = 480;
       this.sunLight.color.setHex(0xfff2de);
       this.sunLight.intensity = 2.25;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
+      this.sunLight.target.position.set(this.physics.x, 1.0, this.physics.z);
+      this.sunLight.target.updateMatrixWorld();
       this.fillLight.color.setHex(0xbcd8f8);
       this.fillLight.intensity = 0.78;
       this.hemiLight.color.setHex(0xd6e9ff);
@@ -1084,6 +1118,8 @@ export class TruckViewport {
       this.sunLight.color.setHex(0xffb46e);
       this.sunLight.intensity = 2.35;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
+      this.sunLight.target.position.set(this.physics.x, 1.0, this.physics.z);
+      this.sunLight.target.updateMatrixWorld();
       this.fillLight.color.setHex(0x889bc6);
       this.fillLight.intensity = 0.82;
       this.hemiLight.color.setHex(0xffcaa0);
@@ -1098,6 +1134,8 @@ export class TruckViewport {
       this.sunLight.color.setHex(0x9ab8e8);
       this.sunLight.intensity = 0.62;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
+      this.sunLight.target.position.set(this.physics.x, 1.0, this.physics.z);
+      this.sunLight.target.updateMatrixWorld();
       this.fillLight.color.setHex(0x304568);
       this.fillLight.intensity = 0.48;
       this.hemiLight.color.setHex(0x2b3e5c);
@@ -1162,11 +1200,11 @@ export class TruckViewport {
     this.exterior.cabInteriorPointLight.visible = true;
     const rgbActive = this.ambientColor !== 'off';
     if (this.lightingMode === 'day') {
-      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.08 : 0.62;
+      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.55 : 0.85;
     } else if (this.lightingMode === 'sunset') {
-      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.14 : 1.05;
+      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.62 : 1.05;
     } else {
-      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.22 : 2.1;
+      this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.68 : 1.9;
     }
   }
 
@@ -1421,19 +1459,69 @@ export class TruckViewport {
     this.interior.highBeamIndicatorMat.emissiveIntensity = this.highBeams ? 2.0 : 0.0;
   }
 
-  private emitTelemetry(): void {
+  private emitTelemetry(force = false): void {
+    const p = this.physics;
+    const speedKmh = Math.abs(p.speedMs * 3.6);
+    const steerDeg = THREE.MathUtils.radToDeg(p.steerAngle);
+    const headingDeg = THREE.MathUtils.radToDeg(p.heading);
+    const s = this.seatConfig;
+    const seatKey = `${s.foreAft.toFixed(3)}|${s.height.toFixed(3)}|${s.pitchDeg.toFixed(1)}|${s.wheelHeight.toFixed(3)}|${s.wheelDepth.toFixed(3)}`;
+    if (seatKey !== this.cachedSeatKey || !this.cachedSeatConfig) {
+      this.cachedSeatKey = seatKey;
+      this.cachedSeatConfig = { ...s };
+    }
+    const audioEnabled = this.audio.isEnabled();
+    const key = [
+      Math.round(speedKmh * 2),
+      Math.round(p.rpm / 20),
+      p.gear,
+      p.driveMode,
+      this.ambientColor,
+      this.footwellColor,
+      Math.round(steerDeg),
+      Math.round(p.steeringWheelDeg),
+      Math.round(p.throttle * 20),
+      Math.round(p.brake * 20),
+      p.parkingBrake ? 1 : 0,
+      this.headlights ? 1 : 0,
+      this.highBeams ? 1 : 0,
+      this.wipers ? 1 : 0,
+      this.signalMode,
+      this.sideSkirts ? 1 : 0,
+      this.interiorStyle,
+      this.lightingMode,
+      this.cameraMode,
+      audioEnabled ? 1 : 0,
+      this.doorsOpen ? 1 : 0,
+      this.sunVisorsDown ? 1 : 0,
+      this.readingLightsOn ? 1 : 0,
+      this.fridgeOpen ? 1 : 0,
+      this.grilleStrobeOn ? 1 : 0,
+      Math.round(p.odometerKm * 10),
+      Math.round(p.fuelPct),
+      Math.round(p.coolantTempC),
+      Math.round(p.airPressureBar * 10),
+      seatKey,
+      Math.round(p.x * 2),
+      Math.round(p.z * 2),
+      Math.round(headingDeg),
+    ].join('|');
+
+    if (!force && key === this.lastTelemetryKey) return;
+    this.lastTelemetryKey = key;
+
     this.callbacks.onTelemetry({
-      speedKmh: Math.abs(this.physics.speedMs * 3.6),
-      rpm: this.physics.rpm,
-      gear: this.physics.gear,
-      driveMode: this.physics.driveMode,
+      speedKmh,
+      rpm: p.rpm,
+      gear: p.gear,
+      driveMode: p.driveMode,
       ambientColor: this.ambientColor,
       footwellColor: this.footwellColor,
-      steeringDeg: THREE.MathUtils.radToDeg(this.physics.steerAngle),
-      steeringWheelDeg: this.physics.steeringWheelDeg,
-      throttle: this.physics.throttle,
-      brake: this.physics.brake,
-      parkingBrake: this.physics.parkingBrake,
+      steeringDeg: steerDeg,
+      steeringWheelDeg: p.steeringWheelDeg,
+      throttle: p.throttle,
+      brake: p.brake,
+      parkingBrake: p.parkingBrake,
       headlights: this.headlights,
       highBeams: this.highBeams,
       wipers: this.wipers,
@@ -1442,20 +1530,20 @@ export class TruckViewport {
       interiorStyle: this.interiorStyle,
       lightingMode: this.lightingMode,
       cameraMode: this.cameraMode,
-      audioEnabled: this.audio.isEnabled(),
+      audioEnabled,
       doorsOpen: this.doorsOpen,
       sunVisorsDown: this.sunVisorsDown,
       readingLightsOn: this.readingLightsOn,
       fridgeOpen: this.fridgeOpen,
       grilleStrobeOn: this.grilleStrobeOn,
-      odometerKm: this.physics.odometerKm,
-      fuelPct: this.physics.fuelPct,
-      coolantTempC: this.physics.coolantTempC,
-      airPressureBar: this.physics.airPressureBar,
-      seatConfig: { ...this.seatConfig },
-      truckX: this.physics.x,
-      truckZ: this.physics.z,
-      headingDeg: THREE.MathUtils.radToDeg(this.physics.heading),
+      odometerKm: p.odometerKm,
+      fuelPct: p.fuelPct,
+      coolantTempC: p.coolantTempC,
+      airPressureBar: p.airPressureBar,
+      seatConfig: this.cachedSeatConfig,
+      truckX: p.x,
+      truckZ: p.z,
+      headingDeg,
     });
   }
 
@@ -1469,10 +1557,13 @@ export class TruckViewport {
 
       this.frameCounter++;
       this.update(dt, now);
-      if (this.shadowDirty && !this.isSoftwareGl) {
+      if (this.shadowDirty && !this.isSoftwareGl && !this.isCameraInsideCab()) {
         this.renderer.shadowMap.needsUpdate = true;
         this.shadowDirty = false;
+        this.lastShadowUpdateMs = now;
       }
+      // Keep sky dome perfectly centered on the active camera so it never clips or drifts
+      this.skyEnv.skyDome.position.copy(this.camera.position);
       this.renderer.render(this.scene, this.camera);
 
       if (this.isSoftwareGl) {
@@ -1536,18 +1627,24 @@ export class TruckViewport {
     this.track.contactShadowPlane.position.set(p.x, 0.038 + Math.max(0, p.chassisHeaveY * 0.25), p.z);
     this.track.contactShadowPlane.rotation.z = p.heading;
 
-    // Gentle sky cloud drift & keep dome centered on truck so horizon never shifts
+    // Gentle sky cloud drift (position is locked to camera directly before render)
     this.skyEnv.uniforms.uTime.value = now * 0.001;
-    this.skyEnv.skyDome.position.set(p.x, 0, p.z);
 
-    // Keep shadow-casting sun rig centered on truck so crisp shadows never clip off!
+    // Keep shadow-casting sun rig texel-snapped on the truck so shadows never drift, crawl or shimmer!
     const dx = p.x - this.prevTruckX;
     const dz = p.z - this.prevTruckZ;
     this.prevTruckX = p.x;
     this.prevTruckZ = p.z;
-    this.sunLight.position.x += dx;
-    this.sunLight.position.z += dz;
-    this.sunLight.target.position.set(p.x, 1.0, p.z);
+    const texelWorld = (9.5 * 2) / 1024;
+    const snapX = Math.round(p.x / texelWorld) * texelWorld;
+    const snapZ = Math.round(p.z / texelWorld) * texelWorld;
+    this.sunLight.position.set(
+      snapX + this.sunOffsetX,
+      this.sunOffsetY,
+      snapZ + this.sunOffsetZ
+    );
+    this.sunLight.target.position.set(snapX, 1.0, snapZ);
+    this.sunLight.target.updateMatrixWorld();
 
     // Independent 4-wheel vertical travel (subtract chassis heave/pitch/roll contribution at each corner)
     const sinPitch = Math.sin(p.chassisPitch);
@@ -1614,23 +1711,27 @@ export class TruckViewport {
     const rpmRatio = THREE.MathUtils.clamp(p.rpm / 3000, 0, 1);
     this.interior.rpmNeedlePivot.rotation.z = -2.356 + rpmRatio * 4.712;
 
-    // Dirty-check shadow map updates so parked orbiting doesn't re-render shadows needlessly
-    if (
-      Math.abs(p.speedMs) > 0.015 ||
-      Math.abs(dx) > 0.002 ||
-      Math.abs(dz) > 0.002 ||
-      Math.abs(this.doorAngle - this.lastShadowDoorAngle) > 0.002 ||
-      Math.abs(p.chassisHeaveY - this.lastShadowHeave) > 0.002 ||
-      this.wipers
-    ) {
-      this.shadowDirty = true;
-      this.lastShadowDoorAngle = this.doorAngle;
-      this.lastShadowHeave = p.chassisHeaveY;
+    const isInside = this.isCameraInsideCab();
+    // Dirty-check exterior shadow map updates aligned to shadow texels (zero blinking/stepping while moving, skipped inside cab)
+    if (!isInside) {
+      const moved =
+        Math.abs(snapX - this.lastShadowX) > texelWorld * 0.5 ||
+        Math.abs(snapZ - this.lastShadowZ) > texelWorld * 0.5;
+      const doorMoved = Math.abs(this.doorAngle - this.lastShadowDoorAngle) > 0.005;
+      const heaveMoved = Math.abs(p.chassisHeaveY - this.lastShadowHeave) > 0.006;
+      const wiperTick = this.wipers && now - this.lastShadowWiperMs >= 45;
+      if (moved || doorMoved || heaveMoved || wiperTick) {
+        this.shadowDirty = true;
+        this.lastShadowX = snapX;
+        this.lastShadowZ = snapZ;
+        this.lastShadowDoorAngle = this.doorAngle;
+        this.lastShadowHeave = p.chassisHeaveY;
+        if (wiperTick) this.lastShadowWiperMs = now;
+      }
     }
 
     // Live pendulum & fringe physics for dashboard tassels, valance pom-poms, and Areon X mirror freshener
     // Only mutate vertex buffers when inside cab so exterior cameras stay locked at 60 FPS!
-    const isInside = this.isCameraInsideCab();
     const safeDt = Math.max(dt, 0.004);
     const accelLong = THREE.MathUtils.clamp((p.speedMs - this.prevSpeedMs) / safeDt, -14, 14);
     let dHead = p.heading - this.prevHeading;
@@ -1679,75 +1780,83 @@ export class TruckViewport {
       );
       const nightBoost = this.lightingMode === 'night' ? 1.0 : 0.72;
 
-      this.exterior.grilleStrobeRedPlateMats.forEach((m) => {
-        m.color.setRGB(
+      const redPlates = this.exterior.grilleStrobeRedPlateMats;
+      for (let i = 0; i < redPlates.length; i++) {
+        redPlates[i].color.setRGB(
           0.16 + redLevel * 0.84,
           0.02 + redLevel * 0.04,
           0.04 + redLevel * 0.05,
           THREE.SRGBColorSpace
         );
-      });
-      this.exterior.grilleStrobeRedDiodeMats.forEach((m) => {
-        m.color.setRGB(
+      }
+      const redDiodes = this.exterior.grilleStrobeRedDiodeMats;
+      for (let i = 0; i < redDiodes.length; i++) {
+        redDiodes[i].color.setRGB(
           0.29 + redLevel * 0.71,
           0.04 + redLevel * 0.32,
           0.07 + redLevel * 0.28,
           THREE.SRGBColorSpace
         );
-      });
-      this.exterior.grilleStrobeRedHaloMats.forEach((m) => {
-        m.opacity = redLevel * 0.58 * nightBoost;
-      });
+      }
+      const redHalos = this.exterior.grilleStrobeRedHaloMats;
+      const redOpacity = redLevel * 0.58 * nightBoost;
+      for (let i = 0; i < redHalos.length; i++) {
+        redHalos[i].opacity = redOpacity;
+      }
 
-      this.exterior.grilleStrobeBluePlateMats.forEach((m) => {
-        m.color.setRGB(
+      const bluePlates = this.exterior.grilleStrobeBluePlateMats;
+      for (let i = 0; i < bluePlates.length; i++) {
+        bluePlates[i].color.setRGB(
           0.02 + blueLevel * 0.04,
           0.08 + blueLevel * 0.34,
           0.19 + blueLevel * 0.81,
           THREE.SRGBColorSpace
         );
-      });
-      this.exterior.grilleStrobeBlueDiodeMats.forEach((m) => {
-        m.color.setRGB(
+      }
+      const blueDiodes = this.exterior.grilleStrobeBlueDiodeMats;
+      for (let i = 0; i < blueDiodes.length; i++) {
+        blueDiodes[i].color.setRGB(
           0.05 + blueLevel * 0.34,
           0.16 + blueLevel * 0.62,
           0.35 + blueLevel * 0.65,
           THREE.SRGBColorSpace
         );
-      });
-      this.exterior.grilleStrobeBlueHaloMats.forEach((m) => {
-        m.opacity = blueLevel * 0.58 * nightBoost;
-      });
+      }
+      const blueHalos = this.exterior.grilleStrobeBlueHaloMats;
+      const blueOpacity = blueLevel * 0.58 * nightBoost;
+      for (let i = 0; i < blueHalos.length; i++) {
+        blueHalos[i].opacity = blueOpacity;
+      }
     } else if (!this.lastGrilleStrobeOff) {
       this.lastGrilleStrobeOff = true;
-      this.exterior.grilleStrobeRedPlateMats.forEach((m) => m.color.setHex(0x2a060a));
-      this.exterior.grilleStrobeRedDiodeMats.forEach((m) => m.color.setHex(0x4b0b12));
-      this.exterior.grilleStrobeRedHaloMats.forEach((m) => {
-        m.opacity = 0;
-      });
-      this.exterior.grilleStrobeBluePlateMats.forEach((m) => m.color.setHex(0x061530));
-      this.exterior.grilleStrobeBlueDiodeMats.forEach((m) => m.color.setHex(0x0d2858));
-      this.exterior.grilleStrobeBlueHaloMats.forEach((m) => {
-        m.opacity = 0;
-      });
+      const redPlates = this.exterior.grilleStrobeRedPlateMats;
+      for (let i = 0; i < redPlates.length; i++) redPlates[i].color.setHex(0x2a060a);
+      const redDiodes = this.exterior.grilleStrobeRedDiodeMats;
+      for (let i = 0; i < redDiodes.length; i++) redDiodes[i].color.setHex(0x4b0b12);
+      const redHalos = this.exterior.grilleStrobeRedHaloMats;
+      for (let i = 0; i < redHalos.length; i++) redHalos[i].opacity = 0;
+      const bluePlates = this.exterior.grilleStrobeBluePlateMats;
+      for (let i = 0; i < bluePlates.length; i++) bluePlates[i].color.setHex(0x061530);
+      const blueDiodes = this.exterior.grilleStrobeBlueDiodeMats;
+      for (let i = 0; i < blueDiodes.length; i++) blueDiodes[i].color.setHex(0x0d2858);
+      const blueHalos = this.exterior.grilleStrobeBlueHaloMats;
+      for (let i = 0; i < blueHalos.length; i++) blueHalos[i].opacity = 0;
     }
+    this.exterior.doorRgbLedStripMat.color.setHex(
+      this.ambientColor === 'off' ? 0x282d36 : 0xffffff
+    );
     for (let i = 0; i < this.exterior.doorSpeakerHaloMats.length; i++) {
       const mat = this.exterior.doorSpeakerHaloMats[i];
       if (this.ambientColor === 'off') {
         mat.color.setHex(0x1a1e24);
       } else {
         if (this.ambientColor === 'auto') {
-          const hue = (timeSec * (activeDoorGain > 0.05 ? 0.28 : 0.12) + i * 0.35 + 0.18) % 1;
+          const hue = (timeSec * 0.045 + i * 0.35 + 0.18) % 1;
           this._doorHaloColor.setHSL(hue, 1.0, 0.5);
         } else {
           this._doorHaloColor.setHex(DOOR_AMBIENT_HEX[this.ambientColor]);
         }
-        if (activeDoorGain > 0.05) {
-          const boost = 0.8 + Math.max(0, Math.sin(timeSec * 9.5 + i * 1.4)) * 0.2 * activeDoorGain;
-          mat.color.copy(this._doorHaloColor).multiplyScalar(boost);
-        } else {
-          mat.color.copy(this._doorHaloColor);
-        }
+        mat.color.copy(this._doorHaloColor);
       }
     }
     for (let i = 0; i < this.exterior.doorSpeakerCones.length; i++) {
@@ -1827,11 +1936,12 @@ export class TruckViewport {
     // Update audio engine RPM pitch
     this.audio.updateEngine(p.rpm, p.throttle);
 
-    // Update live dashboard LCD texture only when inside cab & values changed (~8 Hz)
-    if (isInside && now - this.lastLcdUpdate > 125) {
+    // Update live dashboard LCD texture only when inside cab & values changed (~5 Hz)
+    if (isInside && now - this.lastLcdUpdate > 200) {
       const spdInt = Math.round(Math.abs(p.speedMs * 3.6));
-      const rpmStep = Math.round(p.rpm / 25);
-      const lcdKey = `${spdInt}|${p.gear}|${rpmStep}|${p.parkingBrake ? 1 : 0}|${this.headlights ? 1 : 0}|${this.highBeams ? 1 : 0}|${this.signalMode === 'hazard' ? 1 : 0}|${Math.round(p.fuelPct)}`;
+      const rpmStep = Math.round(p.rpm / 50);
+      const clockMin = Math.floor(Date.now() / 60000);
+      const lcdKey = `${spdInt}|${p.gear}|${rpmStep}|${p.parkingBrake ? 1 : 0}|${this.headlights ? 1 : 0}|${this.highBeams ? 1 : 0}|${this.signalMode === 'hazard' ? 1 : 0}|${Math.round(p.fuelPct)}|${clockMin}`;
       if (lcdKey !== this.lastLcdKey) {
         this.lastLcdKey = lcdKey;
         this.lastLcdUpdate = now;
@@ -1867,9 +1977,10 @@ export class TruckViewport {
         this.cameraMode === 'bed';
       if (showOn3D) {
         this.camera.updateMatrixWorld();
-        this.exterior.root.updateMatrixWorld(false);
-        this.exterior.chassisGroup.updateMatrixWorld(false);
-        this.exterior.cabGroup.updateMatrixWorld(true);
+        this.interior.carPlayScreenMesh.updateWorldMatrix(true, false);
+        this.interior.steeringWheelPivot.updateWorldMatrix(true, false);
+        this.interior.steeringColumnPivot.updateWorldMatrix(true, false);
+        this.interior.gearStickPivot.updateWorldMatrix(true, false);
         const w = Math.max(this.container.clientWidth, 1);
         const h = Math.max(this.container.clientHeight, 1);
         const proj = projectMeshQuadToCssMatrix3d(
@@ -1911,8 +2022,8 @@ export class TruckViewport {
       }
     }
 
-    // Push HUD telemetry snapshot (~12 Hz)
-    if (now - this.lastTelemetryTime > 85) {
+    // Push HUD telemetry snapshot (~10 Hz, dirty-checked)
+    if (now - this.lastTelemetryTime > 100) {
       this.lastTelemetryTime = now;
       this.emitTelemetry();
     }

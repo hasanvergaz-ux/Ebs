@@ -129,7 +129,7 @@ function buildRoundAirVent(radius: number, mats: TruckMaterials): THREE.Group {
   // Thick proud outer bezel flange ring cleanly framing the vent against the dark dash skin
   const outerFlange = new THREE.Mesh(
     new THREE.TorusGeometry(radius * 1.07, radius * 0.115, 14, 36),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   outerFlange.position.z = -0.008;
   g.add(outerFlange);
@@ -143,7 +143,7 @@ function buildRoundAirVent(radius: number, mats: TruckMaterials): THREE.Group {
   g.add(bezel);
 
   // Deep pitch-black recessed circular air-duct cavity backing
-  const back = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.9, 32), mats.seamDark);
+  const back = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.9, 32), mats.interiorBezelDark);
   back.rotation.y = Math.PI;
   back.position.z = -0.002;
   g.add(back);
@@ -188,7 +188,7 @@ function buildAirVentUnit(
   // Deep solid recessed vent tunnel box extending straight back into the console housing
   const housing = new THREE.Mesh(
     createRoundedBoxGeometry(width, height, 0.08, 0.01, 0.004, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   housing.position.z = 0.025;
   g.add(housing);
@@ -201,7 +201,7 @@ function buildAirVentUnit(
   g.add(rim);
   const cavity = new THREE.Mesh(
     new THREE.PlaneGeometry(width - 0.01, height - 0.01),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   cavity.rotation.y = Math.PI;
   cavity.position.z = -0.014;
@@ -432,7 +432,7 @@ function buildSpacedShifterBoot(mats: TruckMaterials): THREE.Group {
     const vr = THREE.MathUtils.lerp(rBase, rTop, t) - THREE.MathUtils.lerp(0.0085, 0.005, t);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(vr, 0.0022, 8, 28),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = t * totalH - 0.002;
@@ -583,7 +583,7 @@ export function buildAxorInterior(
   [0.64, -0.64].forEach((mx) => {
     const padRim = new THREE.Mesh(
       createRoundedBoxGeometry(0.62, 0.016, 0.72, 0.05, 0.008, 2),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     padRim.position.set(mx, 1.404, 2.02);
     padRim.receiveShadow = true;
@@ -625,7 +625,7 @@ export function buildAxorInterior(
   group.add(trayGroup);
 
   trayGroup.add(
-    new THREE.Mesh(createRoundedBoxGeometry(0.44, 0.032, 0.3, 0.035, 0.008, 2), mats.seamDark)
+    new THREE.Mesh(createRoundedBoxGeometry(0.44, 0.032, 0.3, 0.035, 0.008, 2), mats.interiorBezelDark)
   );
   const trayBackWall = new THREE.Mesh(
     createRoundedBoxGeometry(0.44, 0.072, 0.028, 0.014, 0.006, 2),
@@ -689,7 +689,7 @@ export function buildAxorInterior(
   // Recessed shadow-gap collar tucked cleanly up beneath the radio/HVAC fascia
   const towerNeck = new THREE.Mesh(
     createRoundedBoxGeometry(0.325, 0.032, 0.22, 0.018, 0.008, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   towerNeck.position.set(0, 0.158, 0.03);
   consoleTowerGroup.add(towerNeck);
@@ -697,7 +697,7 @@ export function buildAxorInterior(
   // Grounded plinth wrapping flush onto the engine tunnel carpet (y = 1.53)
   const towerPlinth = new THREE.Mesh(
     createRoundedBoxGeometry(0.382, 0.034, 0.298, 0.02, 0.008, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   towerPlinth.position.set(0, -0.145, 0.006);
   towerPlinth.receiveShadow = true;
@@ -733,7 +733,7 @@ export function buildAxorInterior(
 
   const cubbyRecess = new THREE.Mesh(
     createRoundedBoxGeometry(0.268, 0.082, 0.072, 0.012, 0.006, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   cubbyRecess.position.set(0, 0.056, -0.106);
   consoleTowerGroup.add(cubbyRecess);
@@ -755,7 +755,7 @@ export function buildAxorInterior(
   // Lower utility strip: twin 12V/24V sockets + twin backlit USB-C ports
   const utilityPlate = new THREE.Mesh(
     createRoundedBoxGeometry(0.296, 0.084, 0.018, 0.012, 0.005, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   utilityPlate.position.set(0, -0.056, -0.129);
   consoleTowerGroup.add(utilityPlate);
@@ -816,7 +816,7 @@ export function buildAxorInterior(
   shelfGroup.add(shelfBody);
   const shelfPocket = new THREE.Mesh(
     createRoundedBoxGeometry(0.48, 0.036, 0.15, 0.025, 0.007, 1),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   shelfPocket.position.set(0, 0.04, -0.01);
   shelfGroup.add(shelfPocket);
@@ -846,7 +846,7 @@ export function buildAxorInterior(
     group.add(cupRim);
     const cupHole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.034, 0.03, 18),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     cupHole.position.set(cx, 2.28, 2.28);
     group.add(cupHole);
@@ -871,7 +871,7 @@ export function buildAxorInterior(
 
   const clusterBack = new THREE.Mesh(
     createRoundedBoxGeometry(0.53, 0.23, 0.02, 0.032, 0.006, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   clusterBack.position.set(0, 0.014, 0.022);
   binnacle.add(clusterBack);
@@ -879,25 +879,25 @@ export function buildAxorInterior(
   // Speedometer dial (LEFT from driver eye = +X) + satin chrome bezel ring
   const spdDial = new THREE.Mesh(
     new THREE.CircleGeometry(0.082, 36),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.speedometerDial,
-      emissive: 0xffffff,
-      emissiveMap: textures.speedometerDial,
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
   spdDial.rotation.y = Math.PI;
-  spdDial.position.set(0.148, 0.024, 0.006);
+  spdDial.position.set(0.148, 0.024, 0.004);
   const spdRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.083, 0.005, 10, 36),
     mats.satinMetal
   );
-  spdRing.position.set(0.148, 0.024, 0.004);
+  spdRing.position.set(0.148, 0.024, 0.002);
   binnacle.add(spdDial, spdRing);
 
   const speedNeedlePivot = new THREE.Group();
-  speedNeedlePivot.position.set(0.148, 0.024, 0.002);
+  speedNeedlePivot.position.set(0.148, 0.024, 0.0);
   const spdNeedle = new THREE.Mesh(
     new THREE.BoxGeometry(0.006, 0.068, 0.004),
     mats.needleOrange
@@ -915,22 +915,22 @@ export function buildAxorInterior(
   // Tachometer dial (RIGHT from driver eye = -X) + satin chrome bezel ring
   const rpmDial = new THREE.Mesh(
     new THREE.CircleGeometry(0.082, 36),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.tachometerDial,
-      emissive: 0xffffff,
-      emissiveMap: textures.tachometerDial,
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
   rpmDial.rotation.y = Math.PI;
-  rpmDial.position.set(-0.148, 0.024, 0.006);
+  rpmDial.position.set(-0.148, 0.024, 0.004);
   const rpmRing = spdRing.clone();
   rpmRing.position.x = -0.148;
   binnacle.add(rpmDial, rpmRing);
 
   const rpmNeedlePivot = new THREE.Group();
-  rpmNeedlePivot.position.set(-0.148, 0.024, 0.002);
+  rpmNeedlePivot.position.set(-0.148, 0.024, 0.0);
   const rpmNeedle = new THREE.Mesh(
     new THREE.BoxGeometry(0.006, 0.068, 0.004),
     mats.needleOrange
@@ -943,30 +943,30 @@ export function buildAxorInterior(
   // Central Monochrome LCD Multi-Info Display
   const lcdScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(0.122, 0.08),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.lcdTexture,
-      emissive: 0xb8cddb,
-      emissiveMap: textures.lcdTexture,
-      emissiveIntensity: 0.68,
-      roughness: 0.22,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
   lcdScreen.rotation.y = Math.PI;
-  lcdScreen.position.set(0, 0.056, 0.006);
+  lcdScreen.position.set(0, 0.056, 0.004);
   binnacle.add(lcdScreen);
 
   const subDial = new THREE.Mesh(
     new THREE.PlaneGeometry(0.124, 0.05),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.subGaugesDial,
-      emissive: 0xffffff,
-      emissiveMap: textures.subGaugesDial,
-      emissiveIntensity: 0.44,
-      roughness: 0.32,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
   subDial.rotation.y = Math.PI;
-  subDial.position.set(0, -0.018, 0.006);
+  subDial.position.set(0, -0.018, 0.004);
   binnacle.add(subDial);
 
   const turnSignalIndicatorMatL = new THREE.MeshStandardMaterial({
@@ -1015,20 +1015,21 @@ export function buildAxorInterior(
 
   const switchFrame = new THREE.Mesh(
     createRoundedBoxGeometry(0.282, 0.25, 0.036, 0.022, 0.008, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   switchWing.add(switchFrame);
 
   const switchFace = new THREE.Mesh(
     new THREE.PlaneGeometry(0.252, 0.205),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.switchPanel,
-      roughness: 0.38,
-      emissive: 0x20242c,
-      emissiveIntensity: 0.26,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
-  switchFace.position.set(0, 0.0, -0.02);
+  switchFace.position.set(0, 0.0, -0.0225);
   switchFace.rotation.y = Math.PI;
   switchWing.add(switchFace);
 
@@ -1085,7 +1086,7 @@ export function buildAxorInterior(
 
   const consoleFrame = new THREE.Mesh(
     createRoundedBoxGeometry(0.362, 0.31, 0.032, 0.022, 0.008, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   centerConsole.add(consoleFrame);
 
@@ -1097,14 +1098,15 @@ export function buildAxorInterior(
 
   const hvacFace = new THREE.Mesh(
     new THREE.PlaneGeometry(0.322, 0.096),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.centerHvacPanel,
-      roughness: 0.42,
-      emissive: 0x22262d,
-      emissiveIntensity: 0.24,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
-  hvacFace.position.set(0, -0.014, -0.017);
+  hvacFace.position.set(0, -0.014, -0.0205);
   hvacFace.rotation.y = Math.PI;
   centerConsole.add(hvacFace);
 
@@ -1112,7 +1114,7 @@ export function buildAxorInterior(
     createRoundedBoxGeometry(0.03, 0.042, 0.02, 0.006, 0.003, 1),
     mats.redButton
   );
-  notAusBtn.position.set(0.118, -0.014, -0.024);
+  notAusBtn.position.set(0.118, -0.014, -0.027);
   centerConsole.add(notAusBtn);
 
   // Tactile 3D rotary HVAC climate dials (Temp, Fan Speed, Airflow) + crisp backlit temp display
@@ -1147,9 +1149,15 @@ export function buildAxorInterior(
   }
   const hvacLcdTex = new THREE.CanvasTexture(hvacLcdCanvas);
   hvacLcdTex.colorSpace = THREE.SRGBColorSpace;
-  const hvacLcdMat = new THREE.MeshBasicMaterial({ map: hvacLcdTex, toneMapped: false });
+  const hvacLcdMat = new THREE.MeshBasicMaterial({
+    map: hvacLcdTex,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
   const hvacLcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.028), hvacLcdMat);
-  hvacLcdMesh.position.set(-0.02, 0.018, -0.0195);
+  hvacLcdMesh.position.set(-0.02, 0.018, -0.0235);
   hvacLcdMesh.rotation.y = Math.PI;
   centerConsole.add(hvacLcdMesh);
 
@@ -1159,21 +1167,21 @@ export function buildAxorInterior(
       toneMapped: false,
     });
     const dialHalo = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0022, 8, 24), ringMat);
-    dialHalo.position.set(rx, -0.024, -0.02);
+    dialHalo.position.set(rx, -0.024, -0.023);
     const dialKnob = new THREE.Mesh(
       new THREE.CylinderGeometry(0.016, 0.018, 0.02, 20),
       mats.darkPlastic
     );
     dialKnob.rotation.x = Math.PI / 2;
-    dialKnob.position.set(rx, -0.024, -0.028);
+    dialKnob.position.set(rx, -0.024, -0.031);
     const dialCap = new THREE.Mesh(
       new THREE.CylinderGeometry(0.011, 0.011, 0.022, 16),
       mats.satinMetal
     );
     dialCap.rotation.x = Math.PI / 2;
-    dialCap.position.set(rx, -0.024, -0.029);
+    dialCap.position.set(rx, -0.024, -0.032);
     const tick = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.012, 0.005), ringMat);
-    tick.position.set(rx, -0.017, -0.04);
+    tick.position.set(rx, -0.017, -0.043);
     centerConsole.add(dialHalo, dialKnob, dialCap, tick);
   });
 
@@ -1181,7 +1189,7 @@ export function buildAxorInterior(
   [-0.46, 0, 0.46].forEach((vx) => {
     const defrostFrame = new THREE.Mesh(
       createRoundedBoxGeometry(0.36, 0.016, 0.048, 0.006, 0.003, 1),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     defrostFrame.position.set(vx, 2.275, 2.465);
     group.add(defrostFrame);
@@ -1194,14 +1202,15 @@ export function buildAxorInterior(
 
   const radioFace = new THREE.Mesh(
     new THREE.PlaneGeometry(0.312, 0.072),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshBasicMaterial({
       map: textures.radioTachograph,
-      roughness: 0.32,
-      emissive: 0x164234,
-      emissiveIntensity: 0.52,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
-  radioFace.position.set(0, -0.106, -0.017);
+  radioFace.position.set(0, -0.106, -0.0205);
   radioFace.rotation.y = Math.PI;
   centerConsole.add(radioFace);
 
@@ -1320,7 +1329,7 @@ export function buildAxorInterior(
   // Recessed darker lower boot fairing collar framing the diagonal box into the column shroud
   const colUpperCollar = new THREE.Mesh(
     createRoundedBoxGeometry(0.228, 0.098, 0.205, 0.026, 0.012, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   colUpperCollar.position.copy(colBoxTopPt).addScaledVector(colBoxVec, 0.07);
   colUpperCollar.quaternion.copy(colBoxQuat);
@@ -1374,7 +1383,7 @@ export function buildAxorInterior(
     for (let r = -1; r <= 1; r++) {
       const rib = new THREE.Mesh(
         new THREE.BoxGeometry(w - 0.016, 0.007, 0.006),
-        mats.seamDark
+        mats.interiorBezelDark
       );
       rib.position.set(0, r * h * 0.25, -0.012);
       padGroup.add(rib);
@@ -1426,19 +1435,19 @@ export function buildAxorInterior(
 
   const autoBaseFlange = new THREE.Mesh(
     createRoundedBoxGeometry(0.162, 0.026, 0.23, 0.018, 0.006, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   autoBaseFlange.position.set(0, -0.168, 0.02);
   autoBaseFlange.receiveShadow = true;
   autoConsoleGroup.add(autoBaseFlange);
 
-  // SINGLE unified solid sculpted housing behind shifter & connecting flush ("sıfıra sıfır")
-  // straight from engine tunnel carpet (y=1.53) up into switchWing, centerConsole & dashboard underside!
+  // SINGLE unified solid sculpted housing behind shifter & seated cleanly from engine tunnel carpet (y=1.53)
+  // straight up to the lower dash seam (y=1.845), matching consoleTowerGroup (1.8425) with ZERO overlap on buttons above!
   const autoUnifiedShroud = new THREE.Mesh(
-    createRoundedBoxGeometry(0.326, 0.485, 0.215, 0.022, 0.009, 2),
+    createRoundedBoxGeometry(0.326, 0.315, 0.215, 0.022, 0.009, 2),
     mats.dashDark
   );
-  autoUnifiedShroud.position.set(-0.075, 0.062, 0.175);
+  autoUnifiedShroud.position.set(-0.075, -0.0225, 0.175);
   autoUnifiedShroud.castShadow = true;
   autoUnifiedShroud.receiveShadow = true;
   autoConsoleGroup.add(autoUnifiedShroud);
@@ -1462,7 +1471,7 @@ export function buildAxorInterior(
 
   const autoTopInlay = new THREE.Mesh(
     createRoundedBoxGeometry(0.138, 0.012, 0.184, 0.012, 0.004, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   autoTopInlay.position.set(0, 0.048, 0.008);
   autoConsoleGroup.add(autoTopInlay);
@@ -1490,17 +1499,16 @@ export function buildAxorInterior(
   }
   const autoPlateTex = new THREE.CanvasTexture(plateCanvas);
   autoPlateTex.colorSpace = THREE.SRGBColorSpace;
-  const autoPlateMat = new THREE.MeshStandardMaterial({
+  const autoPlateMat = new THREE.MeshBasicMaterial({
     map: autoPlateTex,
-    emissive: 0xffffff,
-    emissiveMap: autoPlateTex,
-    emissiveIntensity: 0.45,
-    roughness: 0.28,
-    metalness: 0.15,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
   });
   const autoPlateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.105), autoPlateMat);
   autoPlateMesh.rotation.x = -Math.PI / 2;
-  autoPlateMesh.position.set(0.044, 0.0565, -0.005);
+  autoPlateMesh.position.set(0.044, 0.058, -0.005);
   autoConsoleGroup.add(autoPlateMesh);
 
   // Active R / N / D glowing indicator dots beside each letter
@@ -1524,7 +1532,7 @@ export function buildAxorInterior(
   });
   const makeLed = (lz: number, m: THREE.Material) => {
     const dot = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.004, 0.014), m);
-    dot.position.set(0.056, 0.057, lz);
+    dot.position.set(0.056, 0.059, lz);
     autoConsoleGroup.add(dot);
   };
   makeLed(-0.036, ledMatR);
@@ -1643,7 +1651,7 @@ export function buildAxorInterior(
 
   const centerFridge = new THREE.Mesh(
     createRoundedBoxGeometry(0.4, 0.36, 0.026, 0.014, 0.006, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   fridgeDrawerPivot.add(centerFridge);
 
@@ -1895,7 +1903,7 @@ export function buildAxorInterior(
   const fxZ = forxD * 0.5;
   const fxBaffle = new THREE.Mesh(
     new THREE.CircleGeometry(fxOuterR * 1.02, 36),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   fxBaffle.position.set(0, fxY, fxZ + 0.001);
   forxBoxGroup.add(fxBaffle);
@@ -1935,7 +1943,7 @@ export function buildAxorInterior(
 
   const fxDustCap = new THREE.Mesh(
     new THREE.CylinderGeometry(fxOuterR * 0.42, fxOuterR * 0.44, 0.014, 30),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   fxDustCap.rotation.x = Math.PI / 2;
   fxDustCap.position.z = 0.008;
@@ -1951,7 +1959,7 @@ export function buildAxorInterior(
   // Flared bass reflex slot port underneath woofer
   const portSlot = new THREE.Mesh(
     createRoundedBoxGeometry(0.32, 0.052, 0.04, 0.01, 0.004, 1),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   portSlot.position.set(0, -forxH * 0.5 + 0.046, fxZ - 0.008);
   forxBoxGroup.add(portSlot);
@@ -2035,7 +2043,7 @@ export function buildAxorInterior(
   ].forEach((cfg) => {
     const frame = new THREE.Mesh(
       createRoundedBoxGeometry(cfg.w + 0.036, cfg.h + 0.03, 0.022, 0.016, 0.006, 2),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     frame.position.set(cfg.x, cfg.y, 1.806);
     const door = new THREE.Mesh(
@@ -2055,7 +2063,7 @@ export function buildAxorInterior(
   // Lower center Digital Tachograph housing
   const tachoBox = new THREE.Mesh(
     createRoundedBoxGeometry(0.36, 0.105, 0.042, 0.012, 0.005, 1),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   tachoBox.position.set(-0.08, 3.182, 1.805);
   group.add(tachoBox);
@@ -2067,18 +2075,22 @@ export function buildAxorInterior(
   const tachoCtx = tachoCanvas.getContext('2d');
   const tachoTex = new THREE.CanvasTexture(tachoCanvas);
   tachoTex.colorSpace = THREE.SRGBColorSpace;
+  let lastTachoKey = '';
   const drawTacho = (speedKmh: number) => {
     if (!tachoCtx) return;
+    const now = new Date();
+    const hh = now.getHours().toString().padStart(2, '0');
+    const mm = now.getMinutes().toString().padStart(2, '0');
+    const spd = Math.round(speedKmh);
+    const key = `${spd}|${hh}:${mm}`;
+    if (key === lastTachoKey) return;
+    lastTachoKey = key;
     tachoCtx.fillStyle = '#071b16';
     tachoCtx.fillRect(0, 0, 256, 64);
     tachoCtx.strokeStyle = '#34d399';
     tachoCtx.lineWidth = 3;
     tachoCtx.strokeRect(2, 2, 252, 60);
-    const now = new Date();
-    const clk = `${now.getHours().toString().padStart(2, '0')}:${now
-      .getMinutes()
-      .toString()
-      .padStart(2, '0')}`;
+    const clk = `${hh}:${mm}`;
     tachoCtx.fillStyle = '#6ee7b7';
     tachoCtx.font = 'bold 26px monospace';
     tachoCtx.textAlign = 'left';
@@ -2090,20 +2102,26 @@ export function buildAxorInterior(
     tachoCtx.textAlign = 'right';
     tachoCtx.fillStyle = '#34d399';
     tachoCtx.font = 'bold 28px monospace';
-    tachoCtx.fillText(`${Math.round(speedKmh)} km/h`, 242, 32);
+    tachoCtx.fillText(`${spd} km/h`, 242, 32);
     tachoTex.needsUpdate = true;
   };
   drawTacho(0);
-  const tachoScreenMat = new THREE.MeshBasicMaterial({ map: tachoTex, toneMapped: false });
+  const tachoScreenMat = new THREE.MeshBasicMaterial({
+    map: tachoTex,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
   const tachoScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.315, 0.072), tachoScreenMat);
   tachoScreen.rotation.y = Math.PI;
-  tachoScreen.position.set(-0.08, 3.182, 1.781);
+  tachoScreen.position.set(-0.08, 3.182, 1.778);
   group.add(tachoScreen);
 
   // Dedicated Overhead Ceiling Light Toggle Switch Panel right beside tachograph!
   const ohLightPanel = new THREE.Mesh(
     createRoundedBoxGeometry(0.22, 0.105, 0.04, 0.012, 0.005, 1),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   ohLightPanel.position.set(0.23, 3.182, 1.805);
   group.add(ohLightPanel);
@@ -2217,8 +2235,8 @@ export function buildAxorInterior(
       new THREE.PlaneGeometry(0.18, 0.09),
       mats.mirrorGlass
     );
-    vanityMirror.rotation.x = Math.PI / 2;
-    vanityMirror.position.set(0, -0.0265, -0.11);
+    vanityMirror.rotation.x = -Math.PI / 2;
+    vanityMirror.position.set(0, 0.002, -0.11);
     visorPivot.add(vanityMirror);
 
     sunVisorPivots.push(visorPivot);
@@ -2267,7 +2285,7 @@ export function buildAxorInterior(
 
   const volBase = new THREE.Mesh(
     new THREE.CylinderGeometry(0.048, 0.054, 0.028, 32),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   volBase.rotation.x = Math.PI / 2;
   volGroup.add(volBase);
@@ -2506,7 +2524,7 @@ export function buildAxorInterior(
   // Flat level vertical plinth skirt bridging neatly between switchWing top (2.165) and CarPlay bottom (2.195)
   const cpLowerSkirt = new THREE.Mesh(
     createRoundedBoxGeometry(0.346, 0.11, 0.16, 0.014, 0.005, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   cpLowerSkirt.position.set(0, -0.095, 0.085);
   carPlayMount.add(cpLowerSkirt);
@@ -2520,7 +2538,7 @@ export function buildAxorInterior(
 
   const cpBezel = new THREE.Mesh(
     createRoundedBoxGeometry(0.332, 0.168, 0.026, 0.014, 0.005, 2),
-    mats.seamDark
+    mats.interiorBezelDark
   );
   cpBezel.position.set(0, 0.0, -0.004);
   carPlayMount.add(cpBezel);
@@ -2529,6 +2547,9 @@ export function buildAxorInterior(
   const carPlayScreenMat = new THREE.MeshBasicMaterial({
     map: textures.carPlayTexture,
     toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
   });
   const carPlayScreenMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(0.308, 0.148),
@@ -2536,7 +2557,7 @@ export function buildAxorInterior(
   );
   carPlayScreenMesh.name = 'CarPlayScreenInteractive';
   carPlayScreenMesh.rotation.y = Math.PI;
-  carPlayScreenMesh.position.set(0, 0, -0.0185);
+  carPlayScreenMesh.position.set(0, 0, -0.0205);
   carPlayMount.add(carPlayScreenMesh);
 
   // GPS Navigation screen intentionally removed per user request for cleaner cockpit!
@@ -2876,7 +2897,7 @@ export function buildAxorInterior(
   [0.62, -0.58].forEach((fx) => {
     const barHousing = new THREE.Mesh(
       createRoundedBoxGeometry(0.42, 0.024, 0.036, 0.006, 0.003, 1),
-      mats.seamDark
+      mats.interiorBezelDark
     );
     barHousing.position.set(fx, 1.815, 2.2);
     group.add(barHousing);
@@ -3194,27 +3215,22 @@ export function buildAxorInterior(
     const rawBeat = Math.pow(Math.max(0, Math.sin(timeSec * 10.2)), 4);
     const bassKick = activeGain > 0.02 ? rawBeat * activeGain : 0;
 
-    // Keep chasing RGB neon LED strips, halos & neon signs visibly ON inside the cab from ALL views!
-    const chaseSpeed = activeGain > 0.05 ? 0.28 + activeGain * 0.48 : 0.22;
-    textures.rgbChaseTexture.offset.x = (timeSec * chaseSpeed) % 1;
+    // Smooth flowing "kayar RGB LED" chase across speaker LED rings (constant brightness, zero flicker!)
     if (ambientMode === 'off') {
       rgbLedStripMat.color.setHex(0x282d36);
-    } else if (activeGain > 0.05) {
-      const lvl = 0.88 + Math.sin(timeSec * 8.5) * 0.12 * activeGain;
-      rgbLedStripMat.color.setRGB(lvl, lvl, lvl);
     } else {
+      textures.rgbChaseTexture.offset.x = (timeSec * 0.24) % 1;
       rgbLedStripMat.color.setHex(0xffffff);
     }
 
-    // FOR-X subwoofer cone & box move cleanly forward/back ONLY when music is playing!
+    // FOR-X subwoofer cone & box move cleanly forward/back with music while LEDs stay steady (no flashing!)
     if (activeGain > 0.02) {
       forxConeGroup.position.z = forxD * 0.5 + 0.004 + bassKick * 0.032;
       const boxPulse = Math.sin(timeSec * 20.4) * 0.005 * activeGain + bassKick * 0.011;
       forxBoxGroup.position.copy(forxBoxBasePos).addScaledVector(_forxFwdLocal, boxPulse);
-      const glowLvl = 0.45 + bassKick * 0.55;
-      forxHaloMat.color.setRGB(1.0 * glowLvl, 0.08 * glowLvl, 0.12 * glowLvl);
-      forxPortRedMat.color.setRGB(0.95 * glowLvl, 0.06 * glowLvl, 0.1 * glowLvl);
-      forxLedBarMat.color.setRGB(1.0, 0.14 + bassKick * 0.25, 0.18);
+      forxHaloMat.color.setHex(0xff141f);
+      forxPortRedMat.color.setHex(0xf20f1a);
+      forxLedBarMat.color.setHex(0xff2933);
     } else {
       forxConeGroup.position.z = forxD * 0.5 + 0.004;
       forxBoxGroup.position.copy(forxBoxBasePos);
@@ -3223,24 +3239,19 @@ export function buildAxorInterior(
       forxLedBarMat.color.setHex(0x331015);
     }
 
-    // Cycle glowing subwoofer halo ring colors smoothly (or sync to chosen ambient color)
+    // Steady-brightness glowing subwoofer halo ring colors (smooth hue glide in RGB auto mode, zero pulse flicker)
     for (let i = 0; i < wooferHaloMats.length; i++) {
       if (ambientMode === 'off') {
         wooferHaloMats[i].color.setHex(0x1a1e24);
         continue;
       }
       if (ambientMode === 'auto') {
-        const hue = (timeSec * (activeGain > 0.05 ? 0.28 : 0.12) + i * 0.25) % 1;
+        const hue = (timeSec * 0.045 + i * 0.25) % 1;
         _haloColor.setHSL(hue, 1.0, 0.5);
       } else {
         _haloColor.setHex(AMBIENT_HEX[ambientMode]);
       }
-      if (activeGain > 0.05) {
-        const boost = 0.82 + Math.max(0, Math.sin(timeSec * 9.5 + i)) * 0.18 * activeGain;
-        wooferHaloMats[i].color.copy(_haloColor).multiplyScalar(boost);
-      } else {
-        wooferHaloMats[i].color.copy(_haloColor);
-      }
+      wooferHaloMats[i].color.copy(_haloColor);
     }
 
     // Bass excursion pulse scaled live by spatial volume + spinning center turbine hubs!
@@ -3263,43 +3274,37 @@ export function buildAxorInterior(
       spinner.rotation.z = timeSec * spinSpeed * dir;
     }
 
-    // Red RGB neon "F ÇAKIR" gentle crimson breathing pulse
-    const breath = 1.88 + Math.sin(timeSec * (isMusicPlaying ? 6.4 : 2.1)) * 0.28;
-    aCakirNeonMat.emissiveIntensity = breath;
-    signTrimMat.emissiveIntensity = breath * 0.92;
+    // Steady constant glow on rear wall "F ÇAKIR" red neon sign (zero breathing/flicker)
+    aCakirNeonMat.emissiveIntensity = 1.95;
+    signTrimMat.emissiveIntensity = 1.8;
 
-    // Original vibrant RGB ambient glow inside the cab — visible from ALL angles, blocked on exterior surfaces!
+    // Steady, flicker-free RGB ambient glow inside the cab (constant intensity, blocked on exterior surfaces!)
     if (ambientMode === 'auto') {
-      const rgbHue = (timeSec * 0.065) % 1;
+      const rgbHue = (timeSec * 0.045) % 1;
       _ambientColor.setHSL(rgbHue, 1.0, 0.5);
       ambientCoveMat.color.copy(_ambientColor);
       rgbPointLight.color.copy(_ambientColor);
       rgbCeilingLight.color.copy(_ambientColor);
-      const pulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 7.5) + bassKick * 1.2 : 0.35 * Math.sin(timeSec * 1.8);
-      rgbPointLight.intensity = 6.2 + pulse;
-      rgbCeilingLight.intensity = 5.4 + pulse * 0.8;
+      rgbPointLight.intensity = 6.2;
+      rgbCeilingLight.intensity = 5.4;
     } else if (ambientMode !== 'off') {
-      const pulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 7.5) + bassKick * 1.2 : 0;
-      const base = ambientMode === 'white' ? 2.1 : 6.2;
-      rgbPointLight.intensity = base + pulse;
-      rgbCeilingLight.intensity = (ambientMode === 'white' ? 1.8 : 5.4) + pulse * 0.8;
+      rgbPointLight.intensity = ambientMode === 'white' ? 2.1 : 6.2;
+      rgbCeilingLight.intensity = ambientMode === 'white' ? 1.8 : 5.4;
     }
 
-    // Independent focused footwell (ayak altı) LED color & pulse — visible from ALL angles!
+    // Steady, flicker-free independent footwell (ayak altı) LED color & constant intensity!
     if (footwellMode === 'auto') {
-      const fwHue = (timeSec * 0.09 + 0.33) % 1;
+      const fwHue = (timeSec * 0.045 + 0.33) % 1;
       _footwellColor.setHSL(fwHue, 1.0, 0.5);
       footwellLedMat.color.copy(_footwellColor);
       footwellLightL.color.copy(_footwellColor);
       footwellLightR.color.copy(_footwellColor);
-      const fwPulse = isMusicPlaying ? 1.1 * Math.sin(timeSec * 8.0) + bassKick * 1.2 : 0.35 * Math.sin(timeSec * 1.8);
-      footwellLightL.intensity = 6.8 + fwPulse;
-      footwellLightR.intensity = 6.8 + fwPulse;
+      footwellLightL.intensity = 6.8;
+      footwellLightR.intensity = 6.8;
     } else if (footwellMode !== 'off') {
-      const fwPulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 8.0) + bassKick * 1.2 : 0;
       const base = footwellMode === 'white' ? 3.8 : 6.8;
-      footwellLightL.intensity = base + fwPulse;
-      footwellLightR.intensity = base + fwPulse;
+      footwellLightL.intensity = base;
+      footwellLightR.intensity = base;
     }
   };
 
@@ -3349,8 +3354,8 @@ export function buildAxorInterior(
       skipScreens?: boolean;
     }
   ) => {
-    // Articulated sun visors swing smoothly down toward windshield
-    const targetVisor = sunVisorsDown ? 1.38 : 0.0;
+    // Articulated sun visors swing smoothly DOWN toward the windshield (negative X rotates -Z downward to -Y)
+    const targetVisor = sunVisorsDown ? -1.72 : 0.0;
     visorAngle = THREE.MathUtils.damp(visorAngle, targetVisor, 7, dt);
     sunVisorPivots.forEach((vp) => {
       vp.rotation.x = visorAngle;
@@ -3540,38 +3545,40 @@ export function buildAxorInterior(
     vlX = THREE.MathUtils.clamp(vlX + vlVelX * stepDt, -0.7, 0.7);
     vlZ = THREE.MathUtils.clamp(vlZ + vlVelZ * stepDt, -0.6, 0.6);
 
-    // Deform hanging vertex buffers in-place (zero allocations per frame!)
-    for (let s = 0; s < swayBuffers.length; s++) {
-      const sb = swayBuffers[s];
-      const posAttr = sb.geo.attributes.position as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const sx = s === 0 ? tsX : vlX;
-      const sz = s === 0 ? tsZ : vlZ;
-      for (let i = 0; i < sb.weight.length; i++) {
-        const w = sb.weight[i];
-        if (w <= 0.0001) continue;
-        const idx = i * 3;
-        const ripple =
-          Math.sin(timeSec * (s === 0 ? 5.6 : 3.2) + sb.phase[i]) * (0.005 + Math.abs(sx) * 0.018);
-        const dxW = (sx * sb.amp + ripple) * w;
-        const dzW = (sz * sb.amp + ripple * 0.6) * w;
-        if (sb.axis === 'xz') {
-          arr[idx] = sb.rest[idx] + dxW;
-          arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
-          arr[idx + 2] = sb.rest[idx + 2] + dzW;
-        } else if (sb.axis === 'negXZ') {
-          // valanceFront is rotated PI around Y: local X -> -world X, local Z -> -world Z
-          arr[idx] = sb.rest[idx] - dxW;
-          arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
-          arr[idx + 2] = sb.rest[idx + 2] - dzW;
-        } else {
-          // valanceSideR is rotated +PI/2 around Y: local X -> -world Z, local Z -> +world X
-          arr[idx] = sb.rest[idx] - dzW;
-          arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
-          arr[idx + 2] = sb.rest[idx + 2] + dxW;
+    // Deform hanging vertex buffers in-place only when Turkish mod trim is visible
+    if (turkishModGroup.visible) {
+      for (let s = 0; s < swayBuffers.length; s++) {
+        const sb = swayBuffers[s];
+        const posAttr = sb.geo.attributes.position as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        const sx = s === 0 ? tsX : vlX;
+        const sz = s === 0 ? tsZ : vlZ;
+        for (let i = 0; i < sb.weight.length; i++) {
+          const w = sb.weight[i];
+          if (w <= 0.0001) continue;
+          const idx = i * 3;
+          const ripple =
+            Math.sin(timeSec * (s === 0 ? 5.6 : 3.2) + sb.phase[i]) * (0.005 + Math.abs(sx) * 0.018);
+          const dxW = (sx * sb.amp + ripple) * w;
+          const dzW = (sz * sb.amp + ripple * 0.6) * w;
+          if (sb.axis === 'xz') {
+            arr[idx] = sb.rest[idx] + dxW;
+            arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
+            arr[idx + 2] = sb.rest[idx + 2] + dzW;
+          } else if (sb.axis === 'negXZ') {
+            // valanceFront is rotated PI around Y: local X -> -world X, local Z -> -world Z
+            arr[idx] = sb.rest[idx] - dxW;
+            arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
+            arr[idx + 2] = sb.rest[idx + 2] - dzW;
+          } else {
+            // valanceSideR is rotated +PI/2 around Y: local X -> -world Z, local Z -> +world X
+            arr[idx] = sb.rest[idx] - dzW;
+            arr[idx + 1] = sb.rest[idx + 1] + Math.min(Math.abs(dxW) + Math.abs(dzW), sb.amp) * 0.14;
+            arr[idx + 2] = sb.rest[idx + 2] + dxW;
+          }
         }
+        posAttr.needsUpdate = true;
       }
-      posAttr.needsUpdate = true;
     }
   };
 
@@ -3622,7 +3629,7 @@ export function buildAxorInterior(
 
     // Steering wheel hub + subtle thumb indent trim
     steeringWheelBuilt.hubTargets.forEach((m) => (m.material = trimBaseMat));
-    steeringWheelBuilt.spokeTrimTargets.forEach((m) => (m.material = mats.seamDark));
+    steeringWheelBuilt.spokeTrimTargets.forEach((m) => (m.material = mats.interiorBezelDark));
 
     // Bedding harmony matching interior palette
     duvetMat.color.setHex(isTaba ? 0x4b2f1e : 0x2a2f3a);
