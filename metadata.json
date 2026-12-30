@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix RigCraft 3D Studio",
+  "description": "Design and test custom 3D truck models with unique driving mechanics in a sandbox environment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
