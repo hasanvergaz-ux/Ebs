@@ -389,7 +389,7 @@ export function CarPlayModal({
     ? 'hidden'
     : showFullModal
       ? 'fixed z-50 overflow-hidden rounded-xl border border-white/20 bg-black shadow-xl'
-      : 'pointer-events-none fixed left-0 top-0 z-[5] h-[245px] w-[480px] overflow-hidden bg-black';
+      : 'pointer-events-none fixed left-0 top-0 z-[5] h-[245px] w-[480px] overflow-hidden rounded-[2px] bg-black';
 
   const iframeWrapperStyle = showFullModal
     ? slotRect
@@ -399,12 +399,21 @@ export function CarPlayModal({
           width: `${slotRect.width}px`,
           height: `${slotRect.height}px`,
           clipPath: slotRect.clipPath,
+          maskImage: 'none',
+          WebkitMaskImage: 'none',
           transform: 'none',
           transformOrigin: '0 0',
           opacity: 1,
           visibility: 'visible' as const,
         }
-      : { opacity: 0, visibility: 'hidden' as const, transform: 'none', clipPath: 'none' }
+      : {
+          opacity: 0,
+          visibility: 'hidden' as const,
+          transform: 'none',
+          clipPath: 'none',
+          maskImage: 'none',
+          WebkitMaskImage: 'none',
+        }
     : isProjectedTo3D
       ? {
           top: 0,
@@ -412,8 +421,12 @@ export function CarPlayModal({
           width: '480px',
           height: '245px',
           clipPath: 'none',
+          maskRepeat: 'no-repeat',
+          WebkitMaskRepeat: 'no-repeat',
+          maskSize: '100% 100%',
+          WebkitMaskSize: '100% 100%',
+          isolation: 'isolate' as const,
           transformOrigin: '0 0',
-          willChange: 'transform',
           opacity: 0,
           visibility: 'hidden' as const,
         }

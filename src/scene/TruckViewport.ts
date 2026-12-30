@@ -140,7 +140,6 @@ export class TruckViewport {
   // Lighting rig
   private sunLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
-  private rimLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private fog: THREE.Fog;
 
@@ -228,8 +227,15 @@ export class TruckViewport {
 
   // Loop management
   private frameId = 0;
+  private frameCounter = 0;
   private lastFrameTime = performance.now();
   private disposed = false;
+  private shadowDirty = true;
+  private lastShadowDoorAngle = -1;
+  private lastShadowHeave = 0;
+  private lastLcdKey = '';
+  private lastCarPlayMask = '';
+  private lastGrilleStrobeOff = false;
 
   constructor(container: HTMLElement, callbacks: TruckViewportCallbacks) {
     this.container = container;
@@ -261,16 +267,19 @@ export class TruckViewport {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.25)
     );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
-    // WebGL context loss safety
+    // WebGL context loss/restore safety
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc5d2df);
@@ -281,8 +290,8 @@ export class TruckViewport {
     this.skyEnv = createSkyEnvironment();
     this.scene.add(this.skyEnv.skyDome);
 
-    // Tighter near/far ratio for noticeably sharper Z-buffer stability inside & outside the cab
-    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.14, 600);
+    // Tighter near/far ratio for sharp Z-buffer stability on exterior window edges & panel seams
+    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.28, 480);
     this.camera.position.set(5.6, 2.35, 6.4);
 
     // OrbitControls
@@ -305,26 +314,22 @@ export class TruckViewport {
     this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.1);
     this.sunLight.position.set(14, 22, 16);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 70;
-    const d = 14;
+    this.sunLight.shadow.camera.far = 58;
+    const d = 9.5;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.048;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.045;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    this.fillLight = new THREE.DirectionalLight(0xbcd8f8, 0.65);
-    this.fillLight.position.set(-12, 8, -10);
+    this.fillLight = new THREE.DirectionalLight(0xbcd8f8, 0.78);
+    this.fillLight.position.set(-12, 9, -12);
     this.scene.add(this.fillLight);
-
-    this.rimLight = new THREE.DirectionalLight(0xffffff, 0.45);
-    this.rimLight.position.set(0, 10, -18);
-    this.scene.add(this.rimLight);
 
     // === PROCEDURAL ASSETS, TRUCK & TEST TRACK ===
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
@@ -336,27 +341,6 @@ export class TruckViewport {
 
     this.exterior = buildAxorExterior(this.mats, this.textures, this.isSoftwareGl);
     this.interior = buildAxorInterior(this.mats, this.textures, this.isSoftwareGl);
-    // Cross-guard all live Reflector mirrors so no mirror ever triggers recursive re-rendering
-    if (!this.isSoftwareGl) {
-      const allReflectors = [
-        ...this.exterior.mirrorReflectors,
-        ...this.interior.mirrorReflectors,
-      ];
-      allReflectors.forEach((rfl) => {
-        const prevBefore = rfl.onBeforeRender.bind(rfl);
-        rfl.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
-          const prevVis: boolean[] = [];
-          for (let i = 0; i < allReflectors.length; i++) {
-            prevVis[i] = allReflectors[i].visible;
-            if (allReflectors[i] !== rfl) allReflectors[i].visible = false;
-          }
-          prevBefore(renderer, scene, camera, geometry, material, group);
-          for (let i = 0; i < allReflectors.length; i++) {
-            allReflectors[i].visible = prevVis[i];
-          }
-        };
-      });
-    }
     this.syncDoorCardMaterials(this.interiorStyle);
     this.applySeatToMesh();
     // Attach interior strictly inside the floating air-suspended cab!
@@ -391,6 +375,11 @@ export class TruckViewport {
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
     this.callbacks.onWebglError?.();
+  };
+
+  private handleContextRestored = (): void => {
+    this.shadowDirty = true;
+    this.renderer.shadowMap.needsUpdate = true;
   };
 
   private handleResize = (): void => {
@@ -820,6 +809,8 @@ export class TruckViewport {
     this.cameraTransitionActive = false;
     this.interiorFov = 78;
     this.camera.fov = this.interiorFov;
+    this.camera.near = 0.14;
+    this.camera.far = 480;
     this.camera.updateProjectionMatrix();
     this.walkAnim = {
       elapsed: 0,
@@ -1004,9 +995,13 @@ export class TruckViewport {
       this.interiorPitch = 0;
       this.interiorFov = 78;
       this.camera.fov = this.interiorFov;
+      this.camera.near = 0.14;
+      this.camera.far = 480;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'cabinDetail') {
       this.camera.fov = 60;
+      this.camera.near = 0.14;
+      this.camera.far = 480;
       this.camera.updateProjectionMatrix();
       this.controls.minDistance = 0.2;
       this.controls.maxDistance = 4.0;
@@ -1014,6 +1009,8 @@ export class TruckViewport {
       this.cameraTargetLook.set(0.28, 2.08, 2.02);
     } else {
       this.camera.fov = 42;
+      this.camera.near = 0.28;
+      this.camera.far = 480;
       this.camera.updateProjectionMatrix();
       this.controls.minDistance = 2.0;
       this.controls.maxDistance = 32;
@@ -1029,7 +1026,18 @@ export class TruckViewport {
       }
     }
 
+    this.interior.setExteriorRgbSuppressed(!this.isCameraInsideCab());
+    this.syncCabNeutralLight();
     this.emitTelemetry();
+  }
+
+  private isCameraInsideCab(): boolean {
+    return (
+      this.cameraMode === 'interior' ||
+      this.cameraMode === 'cabinDetail' ||
+      this.cameraMode === 'walk' ||
+      this.cameraMode === 'bed'
+    );
   }
 
   public cycleCameraMode(): void {
@@ -1040,8 +1048,13 @@ export class TruckViewport {
 
   public setLightingMode(mode: LightingMode): void {
     this.lightingMode = mode;
+    this.shadowDirty = true;
     const { sunPos, fogColor } = this.skyEnv.applyMode(mode);
-    this.scene.background = new THREE.Color(fogColor);
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.setHex(fogColor);
+    } else {
+      this.scene.background = new THREE.Color(fogColor);
+    }
     this.fog.color.setHex(fogColor);
 
     // Bake realistic outdoor environment map from our procedural sky dome so chrome & paint reflect real sky!
@@ -1058,11 +1071,10 @@ export class TruckViewport {
       this.sunLight.intensity = 2.25;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
       this.fillLight.color.setHex(0xbcd8f8);
-      this.fillLight.intensity = 0.65;
-      this.rimLight.intensity = 0.45;
+      this.fillLight.intensity = 0.78;
       this.hemiLight.color.setHex(0xd6e9ff);
       this.hemiLight.groundColor.setHex(0x4b4f54);
-      this.hemiLight.intensity = 0.8;
+      this.hemiLight.intensity = 0.86;
       this.renderer.toneMappingExposure = 1.04;
       this.exterior.roofSignMat.emissiveIntensity = 0.95;
       this.mats.interiorDomeGlow.emissiveIntensity = 0.0;
@@ -1072,12 +1084,11 @@ export class TruckViewport {
       this.sunLight.color.setHex(0xffb46e);
       this.sunLight.intensity = 2.35;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
-      this.fillLight.color.setHex(0x7c8eb8);
-      this.fillLight.intensity = 0.65;
-      this.rimLight.intensity = 0.8;
+      this.fillLight.color.setHex(0x889bc6);
+      this.fillLight.intensity = 0.82;
       this.hemiLight.color.setHex(0xffcaa0);
       this.hemiLight.groundColor.setHex(0x3f3430);
-      this.hemiLight.intensity = 0.68;
+      this.hemiLight.intensity = 0.74;
       this.renderer.toneMappingExposure = 1.06;
       this.exterior.roofSignMat.emissiveIntensity = 1.35;
       this.mats.interiorDomeGlow.emissiveIntensity = 0.55;
@@ -1087,9 +1098,8 @@ export class TruckViewport {
       this.sunLight.color.setHex(0x9ab8e8);
       this.sunLight.intensity = 0.62;
       this.sunLight.position.set(this.physics.x + sunPos.x, sunPos.y, this.physics.z + sunPos.z);
-      this.fillLight.color.setHex(0x283a58);
-      this.fillLight.intensity = 0.36;
-      this.rimLight.intensity = 0.5;
+      this.fillLight.color.setHex(0x304568);
+      this.fillLight.intensity = 0.48;
       this.hemiLight.color.setHex(0x2b3e5c);
       this.hemiLight.groundColor.setHex(0x11151b);
       this.hemiLight.intensity = 0.44;
@@ -1143,10 +1153,13 @@ export class TruckViewport {
   }
 
   private syncCabNeutralLight(): void {
-    if (!this.domeLightOn) {
+    const inside = this.isCameraInsideCab();
+    if (!this.domeLightOn || !inside) {
       this.exterior.cabInteriorPointLight.intensity = 0;
+      this.exterior.cabInteriorPointLight.visible = false;
       return;
     }
+    this.exterior.cabInteriorPointLight.visible = true;
     const rgbActive = this.ambientColor !== 'off';
     if (this.lightingMode === 'day') {
       this.exterior.cabInteriorPointLight.intensity = rgbActive ? 0.08 : 0.62;
@@ -1187,12 +1200,24 @@ export class TruckViewport {
 
   public setCarPlayTrack(title: string | null): void {
     this.isMusicPlaying = Boolean(title);
-    drawCarPlayScreen(
-      this.textures.carPlayCtx,
-      this.textures.carPlayCanvas.width,
-      this.textures.carPlayCanvas.height,
-      title
-    );
+    if (title) {
+      // Paint backing CarPlay display solid black while live video sits on it
+      // so zero green/colored dock icons peek around the borders or behind cutouts!
+      this.textures.carPlayCtx.fillStyle = '#05070a';
+      this.textures.carPlayCtx.fillRect(
+        0,
+        0,
+        this.textures.carPlayCanvas.width,
+        this.textures.carPlayCanvas.height
+      );
+    } else {
+      drawCarPlayScreen(
+        this.textures.carPlayCtx,
+        this.textures.carPlayCanvas.width,
+        this.textures.carPlayCanvas.height,
+        null
+      );
+    }
     this.textures.carPlayTexture.needsUpdate = true;
     this.pushSpatialVolume(performance.now(), true);
   }
@@ -1200,7 +1225,10 @@ export class TruckViewport {
   public setCarPlayOverlayElement(el: HTMLElement | null): void {
     if (this.carPlayOverlayEl && this.carPlayOverlayEl !== el) {
       this.carPlayOverlayEl.style.transform = 'none';
+      this.carPlayOverlayEl.style.maskImage = 'none';
+      this.carPlayOverlayEl.style.webkitMaskImage = 'none';
     }
+    this.lastCarPlayMask = '';
     this.carPlayOverlayEl = el;
     if (el && !this.carPlayOverlayActive) {
       el.style.opacity = '0';
@@ -1210,8 +1238,13 @@ export class TruckViewport {
 
   public setCarPlayOverlayActive(active: boolean): void {
     this.carPlayOverlayActive = active;
+    if (!active) {
+      this.lastCarPlayMask = '';
+    }
     if (this.carPlayOverlayEl && !active) {
       this.carPlayOverlayEl.style.transform = 'none';
+      this.carPlayOverlayEl.style.maskImage = 'none';
+      this.carPlayOverlayEl.style.webkitMaskImage = 'none';
       this.carPlayOverlayEl.style.opacity = '0';
       this.carPlayOverlayEl.style.visibility = 'hidden';
     }
@@ -1362,6 +1395,8 @@ export class TruckViewport {
 
   private syncLightMaterials(): void {
     const spotInt = this.headlights ? (this.highBeams ? 115 : 58) : 0;
+    this.exterior.headlightLeftSpot.visible = this.headlights;
+    this.exterior.headlightRightSpot.visible = this.headlights;
     this.exterior.headlightLeftSpot.intensity = spotInt;
     this.exterior.headlightRightSpot.intensity = spotInt;
     this.mats.headlightGlass.emissiveIntensity = this.headlights
@@ -1432,7 +1467,12 @@ export class TruckViewport {
       const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
       this.lastFrameTime = now;
 
+      this.frameCounter++;
       this.update(dt, now);
+      if (this.shadowDirty && !this.isSoftwareGl) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.shadowDirty = false;
+      }
       this.renderer.render(this.scene, this.camera);
 
       if (this.isSoftwareGl) {
@@ -1446,10 +1486,19 @@ export class TruckViewport {
 
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl.isContextLost?.()) {
+      this.frameId = window.setTimeout(cb, 250);
+      return;
+    }
     const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     const poll = () => {
       if (this.disposed) return;
+      if (gl.isContextLost?.()) {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 250);
+        return;
+      }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (state === gl.UNSIGNALED) {
         this.frameId = window.setTimeout(poll, 5);
@@ -1483,8 +1532,8 @@ export class TruckViewport {
     this.exterior.cabGroup.rotation.x = p.cabPitch;
     this.exterior.cabGroup.rotation.z = p.cabRoll;
 
-    // Ground contact shadow follows truck position & heading
-    this.track.contactShadowPlane.position.set(p.x, 0.025 + Math.max(0, p.chassisHeaveY * 0.25), p.z);
+    // Ground contact shadow follows truck position & heading (sits cleanly above road stripes!)
+    this.track.contactShadowPlane.position.set(p.x, 0.038 + Math.max(0, p.chassisHeaveY * 0.25), p.z);
     this.track.contactShadowPlane.rotation.z = p.heading;
 
     // Gentle sky cloud drift & keep dome centered on truck so horizon never shifts
@@ -1565,7 +1614,23 @@ export class TruckViewport {
     const rpmRatio = THREE.MathUtils.clamp(p.rpm / 3000, 0, 1);
     this.interior.rpmNeedlePivot.rotation.z = -2.356 + rpmRatio * 4.712;
 
-    // Live pendulum & fringe physics for dashboard tassels, valance pom-poms, and Areon X mirror freshener!
+    // Dirty-check shadow map updates so parked orbiting doesn't re-render shadows needlessly
+    if (
+      Math.abs(p.speedMs) > 0.015 ||
+      Math.abs(dx) > 0.002 ||
+      Math.abs(dz) > 0.002 ||
+      Math.abs(this.doorAngle - this.lastShadowDoorAngle) > 0.002 ||
+      Math.abs(p.chassisHeaveY - this.lastShadowHeave) > 0.002 ||
+      this.wipers
+    ) {
+      this.shadowDirty = true;
+      this.lastShadowDoorAngle = this.doorAngle;
+      this.lastShadowHeave = p.chassisHeaveY;
+    }
+
+    // Live pendulum & fringe physics for dashboard tassels, valance pom-poms, and Areon X mirror freshener
+    // Only mutate vertex buffers when inside cab so exterior cameras stay locked at 60 FPS!
+    const isInside = this.isCameraInsideCab();
     const safeDt = Math.max(dt, 0.004);
     const accelLong = THREE.MathUtils.clamp((p.speedMs - this.prevSpeedMs) / safeDt, -14, 14);
     let dHead = p.heading - this.prevHeading;
@@ -1575,23 +1640,27 @@ export class TruckViewport {
     const accelLat = THREE.MathUtils.clamp(p.speedMs * yawRate, -14, 14);
     this.prevSpeedMs = p.speedMs;
     this.prevHeading = p.heading;
-    this.interior.updateSwingingPhysics(
-      dt,
-      now * 0.001,
-      accelLong,
-      accelLat,
-      p.speedMs,
-      p.rpm,
-      p.cabPitch,
-      p.cabRoll
-    );
+    if (isInside) {
+      this.interior.updateSwingingPhysics(
+        dt,
+        now * 0.001,
+        accelLong,
+        accelLat,
+        p.speedMs,
+        p.rpm,
+        p.cabPitch,
+        p.cabRoll
+      );
+    }
     const timeSec = now * 0.001;
     const effectiveGain = this.pushSpatialVolume(now);
     const activeDoorGain = this.isMusicPlaying ? effectiveGain : 0;
+    this.interior.setExteriorRgbSuppressed(!isInside);
     this.interior.updateCabinEffects(timeSec, this.isMusicPlaying, effectiveGain);
 
     // Animate sealed red/blue grille & chin LED çakar plates at a realistic, not-too-fast tempo
     if (this.grilleStrobeOn) {
+      this.lastGrilleStrobeOff = false;
       const phase = (timeSec * 0.85) % 1.0;
       const pulseCurve = (p: number, start: number, end: number): number => {
         if (p < start || p > end) return 0;
@@ -1649,7 +1718,8 @@ export class TruckViewport {
       this.exterior.grilleStrobeBlueHaloMats.forEach((m) => {
         m.opacity = blueLevel * 0.58 * nightBoost;
       });
-    } else {
+    } else if (!this.lastGrilleStrobeOff) {
+      this.lastGrilleStrobeOff = true;
       this.exterior.grilleStrobeRedPlateMats.forEach((m) => m.color.setHex(0x2a060a));
       this.exterior.grilleStrobeRedDiodeMats.forEach((m) => m.color.setHex(0x4b0b12));
       this.exterior.grilleStrobeRedHaloMats.forEach((m) => {
@@ -1706,6 +1776,7 @@ export class TruckViewport {
       wipers: this.wipers,
       signal: this.signalMode,
       blinkOn: this.blinkOn,
+      skipScreens: !isInside,
     });
 
     // Parking brake & brake light illumination
@@ -1756,26 +1827,32 @@ export class TruckViewport {
     // Update audio engine RPM pitch
     this.audio.updateEngine(p.rpm, p.throttle);
 
-    // Update live dashboard LCD texture (~10 Hz to stay zero-overhead)
-    if (now - this.lastLcdUpdate > 100) {
-      this.lastLcdUpdate = now;
-      drawLcdScreen(
-        this.textures.lcdCtx,
-        this.textures.lcdCanvas.width,
-        this.textures.lcdCanvas.height,
-        Math.abs(p.speedMs * 3.6),
-        p.gear,
-        p.rpm,
-        p.odometerKm,
-        p.fuelPct,
-        p.coolantTempC,
-        p.parkingBrake,
-        p.airPressureBar,
-        this.headlights,
-        this.highBeams,
-        this.signalMode === 'hazard'
-      );
-      this.textures.lcdTexture.needsUpdate = true;
+    // Update live dashboard LCD texture only when inside cab & values changed (~8 Hz)
+    if (isInside && now - this.lastLcdUpdate > 125) {
+      const spdInt = Math.round(Math.abs(p.speedMs * 3.6));
+      const rpmStep = Math.round(p.rpm / 25);
+      const lcdKey = `${spdInt}|${p.gear}|${rpmStep}|${p.parkingBrake ? 1 : 0}|${this.headlights ? 1 : 0}|${this.highBeams ? 1 : 0}|${this.signalMode === 'hazard' ? 1 : 0}|${Math.round(p.fuelPct)}`;
+      if (lcdKey !== this.lastLcdKey) {
+        this.lastLcdKey = lcdKey;
+        this.lastLcdUpdate = now;
+        drawLcdScreen(
+          this.textures.lcdCtx,
+          this.textures.lcdCanvas.width,
+          this.textures.lcdCanvas.height,
+          Math.abs(p.speedMs * 3.6),
+          p.gear,
+          p.rpm,
+          p.odometerKm,
+          p.fuelPct,
+          p.coolantTempC,
+          p.parkingBrake,
+          p.airPressureBar,
+          this.headlights,
+          this.highBeams,
+          this.signalMode === 'hazard'
+        );
+        this.textures.lcdTexture.needsUpdate = true;
+      }
     }
 
     // Update camera choreography
@@ -1790,23 +1867,40 @@ export class TruckViewport {
         this.cameraMode === 'bed';
       if (showOn3D) {
         this.camera.updateMatrixWorld();
-        this.exterior.root.updateMatrixWorld(true);
+        this.exterior.root.updateMatrixWorld(false);
+        this.exterior.chassisGroup.updateMatrixWorld(false);
+        this.exterior.cabGroup.updateMatrixWorld(true);
         const w = Math.max(this.container.clientWidth, 1);
         const h = Math.max(this.container.clientHeight, 1);
         const proj = projectMeshQuadToCssMatrix3d(
           this.interior.carPlayScreenMesh,
-          0.294,
-          0.15,
+          0.308,
+          0.148,
           480,
           245,
           this.camera,
           w,
-          h
+          h,
+          {
+            steeringWheelPivot: this.interior.steeringWheelPivot,
+            steeringColumnPivot: this.interior.steeringColumnPivot,
+            gearStickPivot: this.interior.gearStickPivot,
+          }
         );
         if (proj.visible) {
           this.carPlayOverlayEl.style.transform = proj.transform;
           this.carPlayOverlayEl.style.opacity = '1';
           this.carPlayOverlayEl.style.visibility = 'visible';
+          if (proj.maskImage !== this.lastCarPlayMask) {
+            this.lastCarPlayMask = proj.maskImage;
+            const cssMask = proj.maskImage || 'none';
+            this.carPlayOverlayEl.style.maskImage = cssMask;
+            this.carPlayOverlayEl.style.webkitMaskImage = cssMask;
+            this.carPlayOverlayEl.style.maskRepeat = 'no-repeat';
+            this.carPlayOverlayEl.style.webkitMaskRepeat = 'no-repeat';
+            this.carPlayOverlayEl.style.maskSize = '100% 100%';
+            this.carPlayOverlayEl.style.webkitMaskSize = '100% 100%';
+          }
         } else {
           this.carPlayOverlayEl.style.opacity = '0';
           this.carPlayOverlayEl.style.visibility = 'hidden';
@@ -2139,6 +2233,7 @@ export class TruckViewport {
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('wheel', this.handleWheel);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);

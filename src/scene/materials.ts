@@ -81,6 +81,34 @@ export interface TruckMaterials {
   dispose: () => void;
 }
 
+const _customLightsFragmentBegin = THREE.ShaderChunk.lights_fragment_begin
+  .replace(
+    'getPointLightInfo( pointLight, geometryPosition, directLight );',
+    'directLight.color = vec3( 0.0 ); directLight.direction = vec3( 0.0, 1.0, 0.0 ); directLight.visible = false;'
+  )
+  .replace(
+    'getSpotLightInfo( spotLight, geometryPosition, directLight );',
+    'if ( spotLight.distance > 10.0 ) { getSpotLightInfo( spotLight, geometryPosition, directLight ); } else { directLight.color = vec3( 0.0 ); directLight.direction = vec3( 0.0, 1.0, 0.0 ); directLight.visible = false; }'
+  );
+
+/**
+ * Excludes all interior cabin PointLights & short-range (<10m) interior SpotLights
+ * from illuminating exterior surfaces (0% RGB leak through walls/roof/floor),
+ * while preserving exterior headlights (distance=62m), sun, fill, hemisphere & IBL!
+ */
+export function blockInteriorLights<
+  T extends THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+>(mat: T): T {
+  mat.customProgramCacheKey = () => 'ext_block_int_lights_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      _customLightsFragmentBegin
+    );
+  };
+  return mat;
+}
+
 export function createTruckMaterials(
   textures: TextureBundle,
   isSoftwareGl: boolean
@@ -93,9 +121,17 @@ export function createTruckMaterials(
     all.push(m);
     return m;
   };
+  const ext = <T extends THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>(m: T): T => {
+    blockInteriorLights(m);
+    if (!m.transparent && m.side === THREE.FrontSide) {
+      m.side = THREE.DoubleSide;
+    }
+    all.push(m);
+    return m;
+  };
 
   // Mercedes Arctic White clearcoat automotive lacquer (calibrated for real sky IBL reflection!)
-  const cabWhite = t(
+  const cabWhite = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0xeff2f4,
       roughness: 0.28,
@@ -106,7 +142,7 @@ export function createTruckMaterials(
     })
   );
 
-  const cabWhiteMatteTrim = t(
+  const cabWhiteMatteTrim = ext(
     new THREE.MeshStandardMaterial({
       color: 0xd9dfe5,
       roughness: 0.48,
@@ -115,16 +151,19 @@ export function createTruckMaterials(
   );
 
   // Dark recessed body panel seam line material (door gaps, lid gaps, bumper seams)
-  const seamDark = t(
+  const seamDark = ext(
     new THREE.MeshStandardMaterial({
       color: 0x16191e,
       roughness: 0.9,
       metalness: 0.1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
     })
   );
 
   // Satin powder-coated graphite steel chassis frame
-  const chassisBlack = t(
+  const chassisBlack = ext(
     new THREE.MeshStandardMaterial({
       color: 0x22262c,
       bumpMap: textures.dashGrainBump,
@@ -135,7 +174,7 @@ export function createTruckMaterials(
   );
 
   // Textured stippled automotive exterior black plastic
-  const darkPlastic = t(
+  const darkPlastic = ext(
     new THREE.MeshStandardMaterial({
       color: 0x1c2026,
       bumpMap: textures.dashGrainBump,
@@ -145,7 +184,7 @@ export function createTruckMaterials(
     })
   );
 
-  const stepAluminum = t(
+  const stepAluminum = ext(
     new THREE.MeshStandardMaterial({
       color: 0xb8c0c8,
       bumpMap: textures.dashGrainBump,
@@ -155,17 +194,16 @@ export function createTruckMaterials(
     })
   );
 
-  const chrome = t(
+  const chrome = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0xf0f4f8,
       roughness: 0.06,
       metalness: 0.98,
-      clearcoat: 0.8,
-      envMapIntensity: 1.35,
+      envMapIntensity: 1.4,
     })
   );
 
-  const satinMetal = t(
+  const satinMetal = ext(
     new THREE.MeshStandardMaterial({
       color: 0x9ca4ad,
       roughness: 0.36,
@@ -173,7 +211,7 @@ export function createTruckMaterials(
     })
   );
 
-  const mirrorGlass = t(
+  const mirrorGlass = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0xe6eff5,
       roughness: 0.02,
@@ -183,7 +221,7 @@ export function createTruckMaterials(
   );
 
   // Subtle green-tinted automotive safety glass with crisp sky reflection Fresnel
-  const windowGlass = t(
+  const windowGlass = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0x8ea8b0,
       roughness: 0.04,
@@ -195,11 +233,14 @@ export function createTruckMaterials(
       envMapIntensity: 1.6,
       depthWrite: false,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     })
   );
 
   // Outer clear headlight cover lens glass (sits strictly proud of deep chrome optics!)
-  const clearLensGlass = t(
+  const clearLensGlass = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0xf4f9ff,
       roughness: 0.04,
@@ -216,7 +257,7 @@ export function createTruckMaterials(
     })
   );
 
-  const sunVisorAcrylic = t(
+  const sunVisorAcrylic = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0x0d1520,
       roughness: 0.1,
@@ -237,10 +278,13 @@ export function createTruckMaterials(
       opacity: 0.44,
       depthWrite: false,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     })
   );
 
-  const grilleMesh = t(
+  const grilleMesh = ext(
     new THREE.MeshStandardMaterial({
       map: textures.grilleMesh,
       bumpMap: textures.grilleMeshBump,
@@ -250,7 +294,7 @@ export function createTruckMaterials(
     })
   );
 
-  const tireRubberTread = t(
+  const tireRubberTread = ext(
     new THREE.MeshStandardMaterial({
       map: textures.tireTread,
       bumpMap: textures.tireTreadBump,
@@ -260,7 +304,7 @@ export function createTruckMaterials(
     })
   );
 
-  const tireRubberSide = t(
+  const tireRubberSide = ext(
     new THREE.MeshStandardMaterial({
       map: textures.tireSidewall,
       bumpMap: textures.dashGrainBump,
@@ -270,17 +314,16 @@ export function createTruckMaterials(
     })
   );
 
-  const rimSteelWhite = t(
+  const rimSteelWhite = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0xcad0d8,
-      roughness: 0.22,
-      metalness: 0.9,
-      clearcoat: 0.5,
-      envMapIntensity: 1.25,
+      roughness: 0.2,
+      metalness: 0.92,
+      envMapIntensity: 1.3,
     })
   );
 
-  const rimSteelDark = t(
+  const rimSteelDark = ext(
     new THREE.MeshStandardMaterial({
       color: 0x383e46,
       roughness: 0.42,
@@ -288,7 +331,7 @@ export function createTruckMaterials(
     })
   );
 
-  const hubBlack = t(
+  const hubBlack = ext(
     new THREE.MeshStandardMaterial({
       color: 0x191d23,
       roughness: 0.48,
@@ -296,7 +339,7 @@ export function createTruckMaterials(
     })
   );
 
-  const brakeDiscSteel = t(
+  const brakeDiscSteel = ext(
     new THREE.MeshStandardMaterial({
       color: 0x565c64,
       roughness: 0.48,
@@ -304,7 +347,7 @@ export function createTruckMaterials(
     })
   );
 
-  const fenderBlack = t(
+  const fenderBlack = ext(
     new THREE.MeshStandardMaterial({
       color: 0x1d2127,
       bumpMap: textures.fenderRibBump,
@@ -314,7 +357,7 @@ export function createTruckMaterials(
     })
   );
 
-  const headlightGlass = t(
+  const headlightGlass = ext(
     new THREE.MeshStandardMaterial({
       map: textures.headlightLens,
       bumpMap: textures.headlightBump,
@@ -327,7 +370,7 @@ export function createTruckMaterials(
   );
 
   // Glossy bi-xenon / LED projector eye lens
-  const headlightProjector = t(
+  const headlightProjector = ext(
     new THREE.MeshPhysicalMaterial({
       color: 0x202b3c,
       roughness: 0.04,
@@ -341,7 +384,7 @@ export function createTruckMaterials(
   );
 
   // Inner parabolic halogen high-beam emitter bulb
-  const headlightHighBeam = t(
+  const headlightHighBeam = ext(
     new THREE.MeshStandardMaterial({
       color: 0xe8edf2,
       roughness: 0.18,
@@ -352,7 +395,7 @@ export function createTruckMaterials(
   );
 
   // Frosted crisp cool-white LED DRL / position light guide bar
-  const headlightDrl = t(
+  const headlightDrl = ext(
     new THREE.MeshStandardMaterial({
       color: 0xeff6ff,
       roughness: 0.2,
@@ -362,7 +405,7 @@ export function createTruckMaterials(
     })
   );
 
-  const fogLightGlass = t(
+  const fogLightGlass = ext(
     new THREE.MeshStandardMaterial({
       color: 0xeaf0f6,
       roughness: 0.1,
@@ -372,7 +415,7 @@ export function createTruckMaterials(
     })
   );
 
-  const taillightGlass = t(
+  const taillightGlass = ext(
     new THREE.MeshStandardMaterial({
       map: textures.taillightLens,
       roughness: 0.18,
@@ -382,7 +425,7 @@ export function createTruckMaterials(
     })
   );
 
-  const markerAmber = t(
+  const markerAmber = ext(
     new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
       roughness: 0.24,
@@ -392,7 +435,7 @@ export function createTruckMaterials(
     })
   );
 
-  const signalLeft = t(
+  const signalLeft = ext(
     new THREE.MeshStandardMaterial({
       color: 0xd97706,
       roughness: 0.24,
@@ -401,7 +444,7 @@ export function createTruckMaterials(
     })
   );
 
-  const signalRight = t(
+  const signalRight = ext(
     new THREE.MeshStandardMaterial({
       color: 0xd97706,
       roughness: 0.24,
@@ -410,7 +453,7 @@ export function createTruckMaterials(
     })
   );
 
-  const brakeGlow = t(
+  const brakeGlow = ext(
     new THREE.MeshStandardMaterial({
       color: 0x7f1d1d,
       roughness: 0.24,
@@ -419,7 +462,7 @@ export function createTruckMaterials(
     })
   );
 
-  const reverseGlow = t(
+  const reverseGlow = ext(
     new THREE.MeshStandardMaterial({
       color: 0xd8dde3,
       roughness: 0.24,
@@ -428,7 +471,7 @@ export function createTruckMaterials(
     })
   );
 
-  const coilRed = t(
+  const coilRed = ext(
     new THREE.MeshStandardMaterial({
       color: 0xb91c1c,
       roughness: 0.44,
@@ -436,7 +479,7 @@ export function createTruckMaterials(
     })
   );
 
-  const coilYellow = t(
+  const coilYellow = ext(
     new THREE.MeshStandardMaterial({
       color: 0xd97706,
       roughness: 0.44,
@@ -444,7 +487,7 @@ export function createTruckMaterials(
     })
   );
 
-  const coilBlack = t(
+  const coilBlack = ext(
     new THREE.MeshStandardMaterial({
       color: 0x16181d,
       roughness: 0.6,
@@ -452,7 +495,7 @@ export function createTruckMaterials(
     })
   );
 
-  const fifthWheelIron = t(
+  const fifthWheelIron = ext(
     new THREE.MeshStandardMaterial({
       color: 0x262b32,
       bumpMap: textures.dashGrainBump,
@@ -462,7 +505,7 @@ export function createTruckMaterials(
     })
   );
 
-  const fuelTankAluminum = t(
+  const fuelTankAluminum = ext(
     new THREE.MeshStandardMaterial({
       color: 0x3b424c,
       roughness: 0.38,
@@ -528,6 +571,9 @@ export function createTruckMaterials(
       bumpScale: 0.006,
       roughness: 0.56,
       metalness: 0.08,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
 

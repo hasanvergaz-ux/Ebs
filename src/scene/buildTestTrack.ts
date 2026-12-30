@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { blockInteriorLights } from './materials';
 import type { TextureBundle } from './textures';
 
 export interface TestTrackHandles {
@@ -137,41 +138,49 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   group.name = 'ProvingGround';
 
   const groundGeo = new THREE.PlaneGeometry(1600, 1600);
-  const groundMat = new THREE.MeshStandardMaterial({
-    map: textures.asphaltMap,
-    bumpMap: textures.asphaltBump,
-    bumpScale: 0.005,
-    roughnessMap: textures.asphaltRough,
-    roughness: 0.92,
-    metalness: 0.03,
-  });
+  const groundMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      map: textures.asphaltMap,
+      bumpMap: textures.asphaltBump,
+      bumpScale: 0.005,
+      roughnessMap: textures.asphaltRough,
+      roughness: 0.92,
+      metalness: 0.03,
+    })
+  );
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
 
-  const paintMat = new THREE.MeshStandardMaterial({
-    color: 0xe3e7eb,
-    roughness: 0.86,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-  });
-  const yellowPaintMat = new THREE.MeshStandardMaterial({
-    color: 0xd99b26,
-    roughness: 0.86,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -3,
-  });
+  const paintMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      color: 0xe3e7eb,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    })
+  );
+  const yellowPaintMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      color: 0xd99b26,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -3,
+    })
+  );
 
   // === DEDICATED KASİS TEST YOLU (Independent Suspension Course!) ===
   const stripeTex = createHazardStripeTexture();
-  const bumpMat = new THREE.MeshStandardMaterial({
-    map: stripeTex,
-    roughness: 0.72,
-    metalness: 0.08,
-  });
+  const bumpMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      map: stripeTex,
+      roughness: 0.72,
+      metalness: 0.08,
+    })
+  );
   BUMP_DEFS.forEach((b) => {
     group.add(buildSpeedBumpMesh(b, bumpMat));
   });
@@ -179,14 +188,16 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   // Ground painted warning sign directly ahead of the truck at z=12
   const kasisSign = new THREE.Mesh(
     new THREE.PlaneGeometry(5.8, 2.9),
-    new THREE.MeshStandardMaterial({
-      map: textures.kasisSignMap,
-      transparent: true,
-      roughness: 0.82,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -4,
-    })
+    blockInteriorLights(
+      new THREE.MeshStandardMaterial({
+        map: textures.kasisSignMap,
+        transparent: true,
+        roughness: 0.82,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -4,
+      })
+    )
   );
   kasisSign.rotation.x = -Math.PI / 2;
   kasisSign.rotation.z = Math.PI; // Readable looking forward toward +Z from cab!
@@ -196,7 +207,9 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   // Side hazard marker bollards flanking the Kasis Test Yolu
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.92, 10);
   bollardGeo.translate(0, 0.46, 0);
-  const bollardMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+  const bollardMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 })
+  );
   const bollardPositions: [number, number][] = [];
   [20, 31, 44, 51, 58, 65, 72, 79, 92, 102, 112, 124].forEach((bz) => {
     bollardPositions.push([4.35, bz]);
@@ -223,7 +236,7 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
       idx === 1 ? yellowPaintMat : paintMat
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.016;
+    ring.position.y = 0.014;
     ring.receiveShadow = true;
     group.add(ring);
   });
@@ -232,7 +245,7 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   [-3.8, 3.8].forEach((lx) => {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 440), paintMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(lx, 0.022, 40);
+    line.position.set(lx, 0.02, 40);
     line.receiveShadow = true;
     group.add(line);
   });
@@ -241,7 +254,7 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   const dashCount = 46;
   const dashInst = new THREE.InstancedMesh(dashGeo, yellowPaintMat, dashCount);
   for (let i = 0; i < dashCount; i++) {
-    dummy.position.set(0, 0.028, -145 + i * 10);
+    dummy.position.set(0, 0.026, -145 + i * 10);
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -254,12 +267,12 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   // Starting bay outline
   const bayEdgeL = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 9), paintMat);
   bayEdgeL.rotation.x = -Math.PI / 2;
-  bayEdgeL.position.set(2.15, 0.028, 0);
+  bayEdgeL.position.set(2.15, 0.026, 0);
   const bayEdgeR = bayEdgeL.clone();
   bayEdgeR.position.x = -2.15;
   const bayStop = new THREE.Mesh(new THREE.PlaneGeometry(4.46, 0.2), paintMat);
   bayStop.rotation.x = -Math.PI / 2;
-  bayStop.position.set(0, 0.028, 4.5);
+  bayStop.position.set(0, 0.026, 4.5);
   group.add(bayEdgeL, bayEdgeR, bayStop);
 
   // Slalom rubber cones (InstancedMesh)
@@ -273,13 +286,19 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   }
   const coneGeo = new THREE.ConeGeometry(0.24, 0.72, 12);
   coneGeo.translate(0, 0.36, 0);
-  const coneMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 });
+  const coneMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 })
+  );
   const coneBaseGeo = new THREE.BoxGeometry(0.46, 0.06, 0.46);
   coneBaseGeo.translate(0, 0.03, 0);
-  const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.85 });
+  const coneBaseMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.85 })
+  );
   const coneStripeGeo = new THREE.CylinderGeometry(0.115, 0.145, 0.16, 12);
   coneStripeGeo.translate(0, 0.44, 0);
-  const coneStripeMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 });
+  const coneStripeMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 })
+  );
 
   const cones = new THREE.InstancedMesh(coneGeo, coneMat, conePositions.length);
   const bases = new THREE.InstancedMesh(coneBaseGeo, coneBaseMat, conePositions.length);
@@ -317,10 +336,12 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   });
   barrierGeo.center();
   barrierGeo.translate(0, 0.525, 0);
-  const barrierMat = new THREE.MeshStandardMaterial({
-    map: textures.concreteMap,
-    roughness: 0.9,
-  });
+  const barrierMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      map: textures.concreteMap,
+      roughness: 0.9,
+    })
+  );
   const barrierCount = 64;
   const barriers = new THREE.InstancedMesh(barrierGeo, barrierMat, barrierCount);
   for (let i = 0; i < barrierCount; i++) {
@@ -337,11 +358,13 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   group.add(barriers);
 
   // Galvanized steel light poles
-  const poleMat = new THREE.MeshStandardMaterial({
-    color: 0x8b949e,
-    roughness: 0.42,
-    metalness: 0.78,
-  });
+  const poleMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      color: 0x8b949e,
+      roughness: 0.42,
+      metalness: 0.78,
+    })
+  );
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.14, 11.5, 10);
   poleGeo.translate(0, 5.75, 0);
   const armGeo = new THREE.BoxGeometry(0.14, 0.14, 2.2);
@@ -370,11 +393,13 @@ export function buildTestTrack(textures: TextureBundle): TestTrackHandles {
   group.add(poles, arms);
 
   // Distant atmospheric rolling hills
-  const hillMat = new THREE.MeshStandardMaterial({
-    color: 0x5c6670,
-    roughness: 0.96,
-    metalness: 0.02,
-  });
+  const hillMat = blockInteriorLights(
+    new THREE.MeshStandardMaterial({
+      color: 0x5c6670,
+      roughness: 0.96,
+      metalness: 0.02,
+    })
+  );
   const hillGeo = new THREE.ConeGeometry(92, 42, 11);
   hillGeo.translate(0, 15, 0);
   const hillCount = 26;

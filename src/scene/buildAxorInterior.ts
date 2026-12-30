@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import {
   buildSculptedAxorDashboard,
   buildSculptedAxorSteeringWheel,
   dashFrontZ,
   dashTopY,
 } from './axorInteriorSculpt';
-import { createRoundedBoxGeometry } from './geometryUtils';
+import {
+  createCurvedFrontBar,
+  createLoftedGeometry,
+  createRoundedBoxGeometry,
+  makeRoundedRectRingXZ,
+} from './geometryUtils';
 import type { TruckMaterials } from './materials';
 import type { TextureBundle } from './textures';
 import type { AmbientColorMode, DriveMode, InteriorStyle } from './types';
@@ -37,11 +41,11 @@ export interface AxorInteriorHandles {
   volumeKnobHitTarget: THREE.Mesh;
   rgbPointLight: THREE.PointLight;
   rgbCeilingLight: THREE.PointLight;
-  mirrorReflectors: Reflector[];
   setInteriorStyle: (style: InteriorStyle) => void;
   setDriveMode: (mode: DriveMode) => void;
   setAmbientColor: (mode: AmbientColorMode) => void;
   setFootwellColor: (mode: AmbientColorMode) => void;
+  setExteriorRgbSuppressed: (suppressed: boolean) => void;
   setSunVisorsDown: (down: boolean) => void;
   setReadingLightsOn: (on: boolean) => void;
   setDomeLightOn: (on: boolean) => void;
@@ -69,6 +73,7 @@ export interface AxorInteriorHandles {
       wipers: boolean;
       signal: 'off' | 'left' | 'right' | 'hazard';
       blinkOn: boolean;
+      skipScreens?: boolean;
     }
   ) => void;
   dispose: () => void;
@@ -439,36 +444,73 @@ function buildSpacedShifterBoot(mats: TruckMaterials): THREE.Group {
 export function buildAxorInterior(
   mats: TruckMaterials,
   textures: TextureBundle,
-  isSoftwareGl = false
+  _isSoftwareGl = false
 ): AxorInteriorHandles {
-  const mirrorReflectors: Reflector[] = [];
   const group = new THREE.Group();
   group.name = 'AxorInterior';
 
-  // === 0. ENCLOSED TALL HIGH-ROOF L-CAB LINING (+23cm spacious headroom, solid thick 3D panels!) ===
-  const ceiling = new THREE.Mesh(
-    new THREE.BoxGeometry(2.26, 0.05, 2.12),
+  // === 0. ENCLOSED TALL HIGH-ROOF L-CAB LINING (sculpted lofted shell strictly inset inside roofCap!) ===
+  // Uses the exact rounded contour of exterior roofCap inset >= 86mm on every face & corner
+  // so zero interior carpet/upholstery can ever poke through the white exterior roof.
+  const innerRoofRings = [
+    makeRoundedRectRingXZ(1.12, 0.34, 2.37, 3.0, 0.25, 0.085, 0.02, 7),
+    makeRoundedRectRingXZ(1.105, 0.355, 2.35, 3.24, 0.27, 0.08, 0.016, 7),
+    makeRoundedRectRingXZ(1.07, 0.38, 2.28, 3.455, 0.29, 0.065, 0.01, 7),
+  ];
+  const innerRoofLiner = new THREE.Mesh(
+    createLoftedGeometry(innerRoofRings, true, false, true),
     mats.redVelvet
   );
-  ceiling.position.set(0, 3.455, 1.34);
+  innerRoofLiner.receiveShadow = true;
+  group.add(innerRoofLiner);
+
+  // Flat planar-UV velvet/carpet ceiling inlay seated flush below innerRoofLiner top
+  // so fabric weave texture reads identically to the floor carpet across the entire ceiling!
+  const ceilW = 1.02;
+  const ceilBack = 0.42;
+  const ceilFront = 2.22;
+  const ceilR = 0.26;
+  const ceilShape = new THREE.Shape();
+  ceilShape.moveTo(-ceilW + ceilR, ceilBack);
+  ceilShape.lineTo(ceilW - ceilR, ceilBack);
+  ceilShape.quadraticCurveTo(ceilW, ceilBack, ceilW, ceilBack + ceilR);
+  ceilShape.lineTo(ceilW, ceilFront - ceilR);
+  ceilShape.quadraticCurveTo(ceilW, ceilFront, ceilW - ceilR, ceilFront);
+  ceilShape.lineTo(-ceilW + ceilR, ceilFront);
+  ceilShape.quadraticCurveTo(-ceilW, ceilFront, -ceilW, ceilFront - ceilR);
+  ceilShape.lineTo(-ceilW, ceilBack + ceilR);
+  ceilShape.quadraticCurveTo(-ceilW, ceilBack, -ceilW + ceilR, ceilBack);
+  const ceilGeo = new THREE.ShapeGeometry(ceilShape, 10);
+  // Rotate so shape (X, Y) maps to world (X, Z) with normal facing straight down (-Y) into the cab
+  ceilGeo.rotateX(Math.PI / 2);
+  // Scale planar UVs to match floor carpet weave density cleanly
+  const cUv = ceilGeo.attributes.uv;
+  for (let i = 0; i < cUv.count; i++) {
+    cUv.setXY(i, cUv.getX(i) * 0.5, cUv.getY(i) * 0.5);
+  }
+  const ceiling = new THREE.Mesh(ceilGeo, mats.redVelvet);
+  ceiling.position.y = 3.436;
+  ceiling.receiveShadow = true;
   group.add(ceiling);
 
   const pillarMeshes: THREE.Mesh[] = [];
-  const headlinerMeshes: THREE.Mesh[] = [ceiling];
+  const headlinerMeshes: THREE.Mesh[] = [innerRoofLiner, ceiling];
 
+  // Lower rear cabin wall trimmed strictly below the rounded roof taper (top y = 3.04)
   const rearWall = new THREE.Mesh(
-    new THREE.BoxGeometry(2.34, 1.98, 0.05),
+    new THREE.BoxGeometry(2.16, 1.68, 0.05),
     mats.pillarLightGrey
   );
-  rearWall.position.set(0, 2.34, 0.32);
+  rearWall.position.set(0, 2.2, 0.345);
   pillarMeshes.push(rearWall);
   group.add(rearWall);
 
+  // Upper rear carpet accent panel strictly inside the rounded innerRoofLiner back curve
   const rearUpper = new THREE.Mesh(
-    new THREE.BoxGeometry(2.34, 0.62, 0.04),
+    createRoundedBoxGeometry(1.78, 0.44, 0.04, 0.14, 0.012, 2),
     mats.redVelvet
   );
-  rearUpper.position.set(0, 3.16, 0.332);
+  rearUpper.position.set(0, 3.22, 0.382);
   headlinerMeshes.push(rearUpper);
   group.add(rearUpper);
 
@@ -482,19 +524,20 @@ export function buildAxorInterior(
   group.add(frontFirewall);
 
   [-1, 1].forEach((side) => {
+    // Sleeper quarter panel trimmed cleanly inside sleeperSide & below rounded roof base
     const qPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.045, 2.1, 0.98),
+      new THREE.BoxGeometry(0.045, 1.68, 0.86),
       mats.pillarLightGrey
     );
-    qPanel.position.set(side * 1.1575, 2.41, 0.78);
+    qPanel.position.set(side * 1.125, 2.2, 0.82);
     pillarMeshes.push(qPanel);
     group.add(qPanel);
 
     const bTrim = new THREE.Mesh(
-      createRoundedBoxGeometry(0.085, 2.08, 0.14, 0.02, 0.008, 2),
+      createRoundedBoxGeometry(0.085, 1.7, 0.14, 0.02, 0.008, 2),
       mats.pillarLightGrey
     );
-    bTrim.position.set(side * 1.115, 2.42, 1.24);
+    bTrim.position.set(side * 1.11, 2.23, 1.24);
     pillarMeshes.push(bTrim);
     group.add(bTrim);
 
@@ -507,12 +550,12 @@ export function buildAxorInterior(
     pillarMeshes.push(aTrim);
     group.add(aTrim);
 
-    // Solid tall upper cant-rail door header beam sealing above both doors straight to raised ceiling (y=3.00..3.46)
+    // Carpet-lined inner cant-rail header beam tucked safely inside roofCap (zero exterior protrusion!)
     const upperDoorHeader = new THREE.Mesh(
-      createRoundedBoxGeometry(0.14, 0.46, 2.14, 0.018, 0.008, 2),
+      createRoundedBoxGeometry(0.09, 0.42, 1.56, 0.04, 0.012, 2),
       mats.redVelvet
     );
-    upperDoorHeader.position.set(side * 1.135, 3.23, 1.36);
+    upperDoorHeader.position.set(side * 1.06, 3.21, 1.34);
     headlinerMeshes.push(upperDoorHeader);
     group.add(upperDoorHeader);
   });
@@ -1406,7 +1449,6 @@ export function buildAxorInterior(
     mats.dashDark
   );
   autoConsoleBody.position.set(0, 0.007, 0.016);
-  autoConsoleBody.castShadow = true;
   autoConsoleBody.receiveShadow = true;
   autoConsoleGroup.add(autoConsoleBody);
 
@@ -1532,7 +1574,6 @@ export function buildAxorInterior(
     mats.steeringLeather
   );
   knobBody.position.set(0, 0.118, 0);
-  knobBody.castShadow = true;
   gearStickPivot.add(knobBody);
   const knobCap = new THREE.Mesh(
     new THREE.CylinderGeometry(0.012, 0.013, 0.005, 16),
@@ -1664,6 +1705,7 @@ export function buildAxorInterior(
   fridgeDrawerPivot.add(fridgeTub);
 
   const fridgeLight = new THREE.PointLight(0x60c8ff, 0, 0.9, 1.4);
+  fridgeLight.visible = false;
   fridgeLight.position.set(0, 0.09, -0.18);
   fridgeDrawerPivot.add(fridgeLight);
 
@@ -1693,7 +1735,6 @@ export function buildAxorInterior(
     mats.mattress
   );
   mattressMesh.position.set(0, 2.0, 0.66);
-  mattressMesh.castShadow = true;
   mattressMesh.receiveShadow = true;
   group.add(mattressMesh);
 
@@ -1709,16 +1750,15 @@ export function buildAxorInterior(
     pillow.position.set(cfg.x, 2.2, 0.49);
     pillow.rotation.x = 0.32;
     pillow.rotation.y = cfg.r;
-    pillow.castShadow = true;
     group.add(pillow);
   });
+
   const centerPillow = new THREE.Mesh(
     createRoundedBoxGeometry(0.46, 0.15, 0.31, 0.07, 0.038, 4),
     accentPillowMat
   );
   centerPillow.position.set(0.18, 2.19, 0.49);
   centerPillow.rotation.x = 0.28;
-  centerPillow.castShadow = true;
   group.add(centerPillow);
 
   // Folded thick comforter/duvet shifted slightly left so right-side FOR-X subwoofer sits flush on mattress
@@ -1727,7 +1767,6 @@ export function buildAxorInterior(
     duvetMat
   );
   duvetBody.position.set(0.24, 2.135, 0.74);
-  duvetBody.castShadow = true;
   group.add(duvetBody);
 
   const duvetEdge = new THREE.Mesh(
@@ -1830,7 +1869,6 @@ export function buildAxorInterior(
     createRoundedBoxGeometry(forxW, forxH, forxD, 0.022, 0.01, 2),
     forxCarpetMat
   );
-  forxBox.castShadow = true;
   forxBox.receiveShadow = true;
   forxBoxGroup.add(forxBox);
 
@@ -1963,25 +2001,26 @@ export function buildAxorInterior(
   });
 
   // === 14. REDESIGNED HIGH-ROOF MULTI-DOOR OVERHEAD STORAGE LOCKERS & LIGHT SWITCHES ===
+  // Rounded curved-corner housing inset safely inside roofCap & innerRoofLiner with back face flush at z=1.80
   const overhead = new THREE.Mesh(
-    createRoundedBoxGeometry(2.22, 0.34, 0.56, 0.04, 0.018, 2),
+    createRoundedBoxGeometry(2.04, 0.33, 0.48, 0.08, 0.022, 3),
     mats.redVelvet
   );
-  overhead.position.set(0, 3.265, 2.09);
+  overhead.position.set(0, 3.265, 2.04);
   overhead.castShadow = true;
   overhead.receiveShadow = true;
   group.add(overhead);
 
   // Horizontal brushed-aluminum molding framing lower shelf & brow
   const ohTrimBar = new THREE.Mesh(
-    createRoundedBoxGeometry(2.1, 0.013, 0.018, 0.005, 0.003, 1),
+    createRoundedBoxGeometry(1.96, 0.013, 0.018, 0.005, 0.003, 1),
     mats.satinMetal
   );
   ohTrimBar.position.set(0, 3.125, 1.806);
   group.add(ohTrimBar);
 
   const ohTopTrimBar = new THREE.Mesh(
-    createRoundedBoxGeometry(2.1, 0.01, 0.016, 0.004, 0.002, 1),
+    createRoundedBoxGeometry(1.96, 0.01, 0.016, 0.004, 0.002, 1),
     mats.chrome
   );
   ohTopTrimBar.position.set(0, 3.41, 1.808);
@@ -1990,9 +2029,9 @@ export function buildAxorInterior(
   // Three crisp sculpted overhead storage locker doors (Left XXL, Center Upper, Right XXL)
   const overheadLockerDoors: THREE.Mesh[] = [];
   [
-    { x: 0.72, y: 3.27, w: 0.64, h: 0.215 },
-    { x: -0.72, y: 3.27, w: 0.64, h: 0.215 },
-    { x: 0.0, y: 3.315, w: 0.66, h: 0.125 },
+    { x: 0.67, y: 3.27, w: 0.58, h: 0.215 },
+    { x: -0.67, y: 3.27, w: 0.58, h: 0.215 },
+    { x: 0.0, y: 3.315, w: 0.62, h: 0.125 },
   ].forEach((cfg) => {
     const frame = new THREE.Mesh(
       createRoundedBoxGeometry(cfg.w + 0.036, cfg.h + 0.03, 0.022, 0.016, 0.006, 2),
@@ -2063,10 +2102,10 @@ export function buildAxorInterior(
 
   // Dedicated Overhead Ceiling Light Toggle Switch Panel right beside tachograph!
   const ohLightPanel = new THREE.Mesh(
-    createRoundedBoxGeometry(0.24, 0.105, 0.04, 0.012, 0.005, 1),
+    createRoundedBoxGeometry(0.22, 0.105, 0.04, 0.012, 0.005, 1),
     mats.seamDark
   );
-  ohLightPanel.position.set(0.25, 3.182, 1.805);
+  ohLightPanel.position.set(0.23, 3.182, 1.805);
   group.add(ohLightPanel);
 
   const domeLampHitTargets: THREE.Mesh[] = [];
@@ -2116,8 +2155,8 @@ export function buildAxorInterior(
     group.add(btn, face, led);
     return tex;
   };
-  const ohDomeSwTex = makeOverheadSwitch(0.305, 'TAVAN', domeBtnGlowMat, domeLampHitTargets);
-  const ohReadSwTex = makeOverheadSwitch(0.195, 'OKUMA', readBtnGlowMat, readingLampHitTargets);
+  const ohDomeSwTex = makeOverheadSwitch(0.28, 'TAVAN', domeBtnGlowMat, domeLampHitTargets);
+  const ohReadSwTex = makeOverheadSwitch(0.18, 'OKUMA', readBtnGlowMat, readingLampHitTargets);
 
   // Main raised center ceiling dome lamp (clickable!)
   const domeLampMat = mats.interiorDomeGlow.clone();
@@ -2132,10 +2171,12 @@ export function buildAxorInterior(
   // Twin overhead articulated warm READING LAMPS (clickable, cleanly behind raised overhead console!)
   const readingLensMat = new THREE.MeshBasicMaterial({ color: 0x3b3528, toneMapped: false });
   const readingSpotL = new THREE.SpotLight(0xffe0a8, 0, 2.8, Math.PI * 0.3, 0.55, 1.2);
+  readingSpotL.visible = false;
   readingSpotL.position.set(0.42, 3.38, 1.56);
   readingSpotL.target.position.set(0.56, 2.05, 1.72);
   group.add(readingSpotL, readingSpotL.target);
   const readingSpotR = new THREE.SpotLight(0xffe0a8, 0, 2.8, Math.PI * 0.3, 0.55, 1.2);
+  readingSpotR.visible = false;
   readingSpotR.position.set(-0.42, 3.38, 1.56);
   readingSpotR.target.position.set(-0.56, 2.05, 1.72);
   group.add(readingSpotR, readingSpotR.target);
@@ -2184,17 +2225,30 @@ export function buildAxorInterior(
     sunVisorHitTargets.push(visorPad);
   });
 
-  // Interior dark rubber windshield gasket seal (cam fitili) framing the front glass
-  const gasketTop = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.036, 0.038), mats.rubberBoot);
-  gasketTop.position.set(0, 2.97, 2.41);
-  const gasketBot = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.034, 0.044), mats.rubberBoot);
-  gasketBot.position.set(0, 2.285, 2.52);
-  group.add(gasketTop, gasketBot);
-  [-1.1, 1.1].forEach((gx) => {
-    const gasketSide = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.72, 0.042), mats.rubberBoot);
-    gasketSide.position.set(gx, 2.63, 2.465);
-    gasketSide.rotation.x = -0.16;
-    group.add(gasketSide);
+  // Interior dark rubber windshield gasket seal (cam fitili) curved strictly behind the glass & inside A-pillars
+  const wsInnerGasketGroup = new THREE.Group();
+  wsInnerGasketGroup.position.set(0, 2.61, 2.51);
+  wsInnerGasketGroup.rotation.x = -0.25;
+  group.add(wsInnerGasketGroup);
+
+  const gasketTop = new THREE.Mesh(
+    createCurvedFrontBar(2.12, 0.032, 0.028, -0.024, 0.09, 1.18, 22),
+    mats.rubberBoot
+  );
+  gasketTop.position.y = 0.42;
+  const gasketBot = new THREE.Mesh(
+    createCurvedFrontBar(2.12, 0.032, 0.028, -0.024, 0.09, 1.18, 22),
+    mats.rubberBoot
+  );
+  gasketBot.position.y = -0.42;
+  wsInnerGasketGroup.add(gasketTop, gasketBot);
+  [-1.055, 1.055].forEach((gx) => {
+    const gasketSide = new THREE.Mesh(
+      new THREE.BoxGeometry(0.026, 0.85, 0.024),
+      mats.rubberBoot
+    );
+    gasketSide.position.set(gx, 0, -0.014);
+    wsInnerGasketGroup.add(gasketSide);
   });
 
   // (Dashboard smartphone holder removed per user request)
@@ -2390,21 +2444,7 @@ export function buildAxorInterior(
   centerMirrorMount.add(mirrorHousing);
 
   const mirrorGeo = new THREE.PlaneGeometry(0.236, 0.058);
-  let mirrorFace: THREE.Mesh;
-  if (!isSoftwareGl) {
-    const rfl = new Reflector(mirrorGeo, {
-      color: 0xd8e2ec,
-      textureWidth: 256,
-      textureHeight: 128,
-      clipBias: 0.004,
-      multisample: 0,
-    });
-    rfl.raycast = () => {};
-    mirrorReflectors.push(rfl);
-    mirrorFace = rfl;
-  } else {
-    mirrorFace = new THREE.Mesh(mirrorGeo, mats.mirrorGlass);
-  }
+  const mirrorFace = new THREE.Mesh(mirrorGeo, mats.mirrorGlass);
   mirrorFace.rotation.y = Math.PI - 0.18;
   mirrorFace.position.set(-0.004, 0, -0.016);
   centerMirrorMount.add(mirrorFace);
@@ -2570,13 +2610,13 @@ export function buildAxorInterior(
   const trussY = 3.34;
   const trussZ = 0.8;
   const ceilingTruss = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.02, 0.02, 2.08, 12),
+    new THREE.CylinderGeometry(0.02, 0.02, 1.96, 12),
     mats.chassisBlack
   );
   ceilingTruss.rotation.z = Math.PI / 2;
   ceilingTruss.position.set(0, trussY, trussZ);
   group.add(ceilingTruss);
-  [-0.96, 0, 0.96].forEach((bx) => {
+  [-0.92, 0, 0.92].forEach((bx) => {
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.1, 0.042), mats.chassisBlack);
     hanger.position.set(bx, trussY + 0.05, trussZ);
     group.add(hanger);
@@ -2785,29 +2825,45 @@ export function buildAxorInterior(
     toneMapped: false,
   });
 
-  // Vivid recessed neon LED cove strips flanking raised ceiling rails & rear bunk headboard
-  [-1.055, 1.055].forEach((lx) => {
+  // Vivid recessed neon LED cove strips flanking raised ceiling rails, dash brow & rear bunk headboard (inset clear of corners!)
+  [-1.01, 1.01].forEach((lx) => {
     const railStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, 0.024, 2.02),
+      new THREE.BoxGeometry(0.032, 0.028, 1.5),
       ambientCoveMat
     );
-    railStrip.position.set(lx, 3.405, 1.36);
+    railStrip.position.set(lx, 3.402, 1.32);
     group.add(railStrip);
   });
   const bunkCoveStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(2.04, 0.03, 0.024),
+    new THREE.BoxGeometry(1.96, 0.032, 0.026),
     ambientCoveMat
   );
-  bunkCoveStrip.position.set(0, 2.155, 0.365);
+  bunkCoveStrip.position.set(0, 2.155, 0.388);
   group.add(bunkCoveStrip);
+  // Subtle front upper-cab & lower dash ambient LED piping lines (reads clearly as real LED strips through windshield from outside!)
+  const frontHeaderLed = new THREE.Mesh(
+    new THREE.BoxGeometry(1.78, 0.022, 0.02),
+    ambientCoveMat
+  );
+  frontHeaderLed.position.set(0, 3.045, 2.24);
+  group.add(frontHeaderLed);
+  const dashBrowLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.012, 0.012),
+    ambientCoveMat
+  );
+  dashBrowLed.position.set(-0.64, 2.105, dashFrontZ(-0.64) - 0.012);
+  dashBrowLed.rotation.y = -0.06;
+  group.add(dashBrowLed);
 
-  // Vivid, deeply saturated upper ambient lights (rear bed + raised ceiling wash)
-  const rgbPointLight = new THREE.PointLight(0xff000e, 8.5, 5.2, 1.0);
-  rgbPointLight.position.set(0, 2.66, 0.72);
+  // Original vibrant RGB ambient lights inside cab shell (gated off automatically on exterior views for zero bleed!)
+  const rgbPointLight = new THREE.PointLight(0xff000e, 0, 2.2, 2.0);
+  rgbPointLight.visible = false;
+  rgbPointLight.position.set(0, 2.58, 0.96);
   group.add(rgbPointLight);
 
-  const rgbCeilingLight = new THREE.PointLight(0xff000e, 7.8, 5.6, 1.0);
-  rgbCeilingLight.position.set(0, 3.26, 1.56);
+  const rgbCeilingLight = new THREE.PointLight(0xff000e, 0, 2.0, 2.0);
+  rgbCeilingLight.visible = false;
+  rgbCeilingLight.position.set(0, 3.1, 1.56);
   group.add(rgbCeilingLight);
 
   // === INDEPENDENT FOOTWELL (AYAK ALTI) UNDER-DASH LED BARS & FOCUSED DOWNWARD SPOTLIGHTS ===
@@ -2833,15 +2889,17 @@ export function buildAxorInterior(
     group.add(ledStrip);
   });
 
-  // Focused downward SpotLights — slightly widened cone covering pedals & floor mats with zero upward spill
-  const footwellLightL = new THREE.SpotLight(0xff000e, 10.5, 1.48, Math.PI * 0.44, 0.62, 1.32);
+  // Focused downward SpotLights covering pedals & floor mats with original rich brightness
+  const footwellLightL = new THREE.SpotLight(0xff000e, 0, 1.1, Math.PI * 0.34, 0.65, 2.0);
+  footwellLightL.visible = false;
   footwellLightL.position.set(0.62, 1.79, 2.18);
-  footwellLightL.target.position.set(0.58, 1.38, 1.92);
+  footwellLightL.target.position.set(0.58, 1.38, 1.96);
   group.add(footwellLightL, footwellLightL.target);
 
-  const footwellLightR = new THREE.SpotLight(0xff000e, 10.5, 1.48, Math.PI * 0.44, 0.62, 1.32);
+  const footwellLightR = new THREE.SpotLight(0xff000e, 0, 1.1, Math.PI * 0.34, 0.65, 2.0);
+  footwellLightR.visible = false;
   footwellLightR.position.set(-0.58, 1.79, 2.18);
-  footwellLightR.target.position.set(-0.54, 1.38, 1.92);
+  footwellLightR.target.position.set(-0.54, 1.38, 1.96);
   group.add(footwellLightR, footwellLightR.target);
 
   // === CURVED CIRCULAR "PİONNER" ARC RIBBON TEXTURE FOR A-PILLAR SPEAKERS ===
@@ -2935,7 +2993,6 @@ export function buildAxorInterior(
       speakerCabinetMat
     );
     body.rotation.x = Math.PI / 2;
-    body.castShadow = true;
     podGroup.add(body);
 
     const chromeRim = new THREE.Mesh(
@@ -3058,6 +3115,7 @@ export function buildAxorInterior(
 
   let ambientMode: AmbientColorMode = 'auto';
   let footwellMode: AmbientColorMode = 'red';
+  let exteriorRgbSuppressed = true; // default true until camera enters cab (zero exterior RGB leak!)
 
   // Pure, deeply saturated electric RGB hex values
   const AMBIENT_HEX: Record<Exclude<AmbientColorMode, 'auto' | 'off'>, number> = {
@@ -3073,40 +3131,55 @@ export function buildAxorInterior(
   const setAmbientColor = (mode: AmbientColorMode) => {
     ambientMode = mode;
     if (mode === 'off') {
+      rgbPointLight.visible = false;
+      rgbCeilingLight.visible = false;
       rgbPointLight.intensity = 0;
       rgbCeilingLight.intensity = 0;
       ambientCoveMat.color.setHex(0x1f242c);
       return;
     }
+    rgbPointLight.visible = true;
+    rgbCeilingLight.visible = true;
     if (mode !== 'auto') {
       const hex = AMBIENT_HEX[mode];
+      ambientCoveMat.color.setHex(hex);
       rgbPointLight.color.setHex(hex);
       rgbCeilingLight.color.setHex(hex);
-      ambientCoveMat.color.setHex(hex);
-      rgbPointLight.intensity = mode === 'white' ? 2.4 : 8.5;
-      rgbCeilingLight.intensity = mode === 'white' ? 2.1 : 7.4;
+      rgbPointLight.intensity = mode === 'white' ? 2.1 : 6.2;
+      rgbCeilingLight.intensity = mode === 'white' ? 1.8 : 5.4;
     }
   };
 
   const setFootwellColor = (mode: AmbientColorMode) => {
     footwellMode = mode;
     if (mode === 'off') {
+      footwellLightL.visible = false;
+      footwellLightR.visible = false;
       footwellLightL.intensity = 0;
       footwellLightR.intensity = 0;
       footwellLedMat.color.setHex(0x1f242c);
       return;
     }
+    footwellLightL.visible = true;
+    footwellLightR.visible = true;
     if (mode !== 'auto') {
       const hex = AMBIENT_HEX[mode];
+      footwellLedMat.color.setHex(hex);
       footwellLightL.color.setHex(hex);
       footwellLightR.color.setHex(hex);
-      footwellLedMat.color.setHex(hex);
-      const baseInt = mode === 'white' ? 5.2 : 10.5;
+      const baseInt = mode === 'white' ? 3.8 : 6.8;
       footwellLightL.intensity = baseInt;
       footwellLightR.intensity = baseInt;
     }
   };
-  setFootwellColor('red');
+
+  // Exterior materials now physically ignore all interior PointLights & short-range SpotLights
+  // in GLSL (blockInteriorLights), so interior RGB lights stay visibly ON from outside with 0% exterior leak!
+  const setExteriorRgbSuppressed = (suppressed: boolean) => {
+    exteriorRgbSuppressed = suppressed;
+  };
+  setAmbientColor(ambientMode);
+  setFootwellColor(footwellMode);
 
   // Reusable color scratch objects for RGB chase animation (zero GC)
   const _haloColor = new THREE.Color();
@@ -3121,7 +3194,7 @@ export function buildAxorInterior(
     const rawBeat = Math.pow(Math.max(0, Math.sin(timeSec * 10.2)), 4);
     const bassKick = activeGain > 0.02 ? rawBeat * activeGain : 0;
 
-    // Smoothly scroll chasing RGB neon LED strip texture
+    // Keep chasing RGB neon LED strips, halos & neon signs visibly ON inside the cab from ALL views!
     const chaseSpeed = activeGain > 0.05 ? 0.28 + activeGain * 0.48 : 0.22;
     textures.rgbChaseTexture.offset.x = (timeSec * chaseSpeed) % 1;
     if (ambientMode === 'off') {
@@ -3195,36 +3268,36 @@ export function buildAxorInterior(
     aCakirNeonMat.emissiveIntensity = breath;
     signTrimMat.emissiveIntensity = breath * 0.92;
 
-    // Electric saturated RGB ambient glow from BOTH rear bed & ceiling
+    // Original vibrant RGB ambient glow inside the cab — visible from ALL angles, blocked on exterior surfaces!
     if (ambientMode === 'auto') {
       const rgbHue = (timeSec * 0.065) % 1;
       _ambientColor.setHSL(rgbHue, 1.0, 0.5);
+      ambientCoveMat.color.copy(_ambientColor);
       rgbPointLight.color.copy(_ambientColor);
       rgbCeilingLight.color.copy(_ambientColor);
-      ambientCoveMat.color.copy(_ambientColor);
-      const pulse = isMusicPlaying ? 1.4 * Math.sin(timeSec * 7.5) + bassKick * 1.8 : 0.45 * Math.sin(timeSec * 1.8);
-      rgbPointLight.intensity = 8.5 + pulse;
-      rgbCeilingLight.intensity = 7.4 + pulse * 0.85;
+      const pulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 7.5) + bassKick * 1.2 : 0.35 * Math.sin(timeSec * 1.8);
+      rgbPointLight.intensity = 6.2 + pulse;
+      rgbCeilingLight.intensity = 5.4 + pulse * 0.8;
     } else if (ambientMode !== 'off') {
-      const pulse = isMusicPlaying ? 1.3 * Math.sin(timeSec * 7.5) + bassKick * 1.8 : 0;
-      const base = ambientMode === 'white' ? 2.4 : 8.5;
+      const pulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 7.5) + bassKick * 1.2 : 0;
+      const base = ambientMode === 'white' ? 2.1 : 6.2;
       rgbPointLight.intensity = base + pulse;
-      rgbCeilingLight.intensity = (ambientMode === 'white' ? 2.1 : 7.4) + pulse * 0.85;
+      rgbCeilingLight.intensity = (ambientMode === 'white' ? 1.8 : 5.4) + pulse * 0.8;
     }
 
-    // Independent focused footwell (ayak altı) LED color & pulse
+    // Independent focused footwell (ayak altı) LED color & pulse — visible from ALL angles!
     if (footwellMode === 'auto') {
       const fwHue = (timeSec * 0.09 + 0.33) % 1;
       _footwellColor.setHSL(fwHue, 1.0, 0.5);
+      footwellLedMat.color.copy(_footwellColor);
       footwellLightL.color.copy(_footwellColor);
       footwellLightR.color.copy(_footwellColor);
-      footwellLedMat.color.copy(_footwellColor);
-      const fwPulse = isMusicPlaying ? 1.8 * Math.sin(timeSec * 8.0) + bassKick * 2.0 : 0.45 * Math.sin(timeSec * 1.8);
-      footwellLightL.intensity = 10.5 + fwPulse;
-      footwellLightR.intensity = 10.5 + fwPulse;
+      const fwPulse = isMusicPlaying ? 1.1 * Math.sin(timeSec * 8.0) + bassKick * 1.2 : 0.35 * Math.sin(timeSec * 1.8);
+      footwellLightL.intensity = 6.8 + fwPulse;
+      footwellLightR.intensity = 6.8 + fwPulse;
     } else if (footwellMode !== 'off') {
-      const fwPulse = isMusicPlaying ? 1.6 * Math.sin(timeSec * 8.0) + bassKick * 2.0 : 0;
-      const base = footwellMode === 'white' ? 5.2 : 10.5;
+      const fwPulse = isMusicPlaying ? 1.0 * Math.sin(timeSec * 8.0) + bassKick * 1.2 : 0;
+      const base = footwellMode === 'white' ? 3.8 : 6.8;
       footwellLightL.intensity = base + fwPulse;
       footwellLightR.intensity = base + fwPulse;
     }
@@ -3244,6 +3317,8 @@ export function buildAxorInterior(
   const setReadingLightsOn = (on: boolean) => {
     readingLightsOn = on;
     readingLensMat.color.setHex(on ? 0xffe8b6 : 0x3b3528);
+    readingSpotL.visible = on;
+    readingSpotR.visible = on;
     readingSpotL.intensity = on ? 7.2 : 0;
     readingSpotR.intensity = on ? 7.2 : 0;
     swReadingGlowMat.color.setHex(on ? 0xfbbf24 : 0x334155);
@@ -3256,6 +3331,7 @@ export function buildAxorInterior(
   };
   const setFridgeOpen = (open: boolean) => {
     fridgeOpen = open;
+    fridgeLight.visible = open;
     fridgeLight.intensity = open ? 4.2 : 0;
   };
 
@@ -3270,6 +3346,7 @@ export function buildAxorInterior(
       wipers: boolean;
       signal: 'off' | 'left' | 'right' | 'hazard';
       blinkOn: boolean;
+      skipScreens?: boolean;
     }
   ) => {
     // Articulated sun visors swing smoothly down toward windshield
@@ -3331,8 +3408,8 @@ export function buildAxorInterior(
       state.signal === 'hazard' && state.blinkOn ? 0xff2222 : 0x991b1b
     );
 
-    // Refresh live tachograph display at ~2 Hz (zero perf overhead)
-    if (timeSec - lastRealismScreenSec > 0.5) {
+    // Refresh live tachograph display at ~2 Hz only while inside the cab
+    if (!state.skipScreens && timeSec - lastRealismScreenSec > 0.5) {
       lastRealismScreenSec = timeSec;
       drawTacho(state.speedKmh);
     }
@@ -3652,11 +3729,11 @@ export function buildAxorInterior(
     volumeKnobHitTarget,
     rgbPointLight,
     rgbCeilingLight,
-    mirrorReflectors,
     setInteriorStyle,
     setDriveMode,
     setAmbientColor,
     setFootwellColor,
+    setExteriorRgbSuppressed,
     setSunVisorsDown,
     setReadingLightsOn,
     setDomeLightOn,
@@ -3666,7 +3743,6 @@ export function buildAxorInterior(
     updateCabinEffects,
     updateCabinRealism,
     dispose: () => {
-      mirrorReflectors.forEach((r) => r.dispose());
       domeLampMat.dispose();
       domeBtnGlowMat.dispose();
       readBtnGlowMat.dispose();
